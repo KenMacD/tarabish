@@ -9,3 +9,4 @@ api/target
 *.swp
 *.swo
 
+/.direnv/
