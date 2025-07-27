@@ -1,6 +1,7 @@
 erl_crash.dump
 server/ebin/
 server/deps/
+server/rebar.lock
 client/dart/web/out/*
 client/dart/packages/*
 client/dart/web/packages
