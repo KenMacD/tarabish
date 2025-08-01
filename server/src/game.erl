@@ -1,6 +1,6 @@
 -module(game).
 
--behaviour(gen_fsm).
+-behaviour(gen_statem).
 
 %% --------------------------------------------------------------------
 %% Include files
@@ -12,9 +12,8 @@
 %% --------------------------------------------------------------------
 %% External exports
 -export([start/1, start_link/1, determine_dealer/2, stop/1]).
-%% gen_fsm callbacks
--export([init/1, state_name/2, state_name/3, handle_event/3, handle_sync_event/4,
-         handle_info/3, terminate/3, code_change/4]).
+%% gen_statem callbacks
+-export([init/1, callback_mode/0, terminate/3, code_change/4]).
 %% states:
 -export([wait_trump/3, wait_card/3]).
 %% from table:
@@ -43,28 +42,28 @@
 %% External functions
 %% ====================================================================
 start(TablePid) ->
-    gen_fsm:start(?MODULE, [TablePid], []).
+    gen_statem:start(?MODULE, [TablePid], []).
 
 start_link(TablePid) ->
-    gen_fsm:start_link(?MODULE, [TablePid], []).
+    gen_statem:start_link(?MODULE, [TablePid], []).
 
 stop(GamePid) ->
-    gen_fsm:send_all_state_event(GamePid, stop).
+    gen_statem:cast(GamePid, stop).
 
 call_trump(Game, Seat, Suit) ->
-    gen_fsm:sync_send_event(Game, {call_trump, Seat, Suit}).
+    gen_statem:call(Game, {call_trump, Seat, Suit}).
 
 play_card(Game, Seat, Card) ->
-    gen_fsm:sync_send_event(Game, {play_card, Seat, Card}).
+    gen_statem:call(Game, {play_card, Seat, Card}).
 
 play_bella(Game, Seat) ->
-    gen_fsm:sync_send_event(Game, {play_bella, Seat}).
+    gen_statem:call(Game, {play_bella, Seat}).
 
 call_run(Game, Seat) ->
-    gen_fsm:sync_send_event(Game, {call_run, Seat}).
+    gen_statem:call(Game, {call_run, Seat}).
 
 show_run(Game, Seat) ->
-    gen_fsm:sync_send_event(Game, {show_run, Seat}).
+    gen_statem:call(Game, {show_run, Seat}).
 
 %% ====================================================================
 %% Server functions
@@ -95,12 +94,17 @@ init([Table]) ->
 
     {ok, wait_trump, State}.
 
+callback_mode() ->
+    state_functions.
+
 % Handle force the dealer:
-wait_trump({call_trump, Seat, ?tarabish_PASS}, _From, #state{order = [Seat]} = State) ->
-    {reply, {error, forced_to_call}, wait_trump, State};
+wait_trump({call, From},
+           {call_trump, Seat, ?tarabish_PASS},
+           #state{order = [Seat]} = State) ->
+    {keep_state, State, [{reply, From, {error, forced_to_call}}]};
 % Other player passes
-wait_trump({call_trump, Seat, ?tarabish_PASS},
-           _From,
+wait_trump({call, From},
+           {call_trump, Seat, ?tarabish_PASS},
            #state{order = [Seat | Rest]} = State) ->
     Event = [{type, <<"trump_passed">>}, {seat, Seat}],
     table:broadcast(State#state.table, Event),
@@ -108,9 +112,11 @@ wait_trump({call_trump, Seat, ?tarabish_PASS},
     AskTrumpEvent = [{type, <<"ask_trump">>}, {seat, hd(Rest)}],
     table:broadcast(State#state.table, AskTrumpEvent),
 
-    {reply, ok, wait_trump, State#state{order = Rest}};
+    {keep_state, State#state{order = Rest}, [{reply, From, ok}]};
 % Non pass:
-wait_trump({call_trump, Seat, Suit}, _From, #state{order = [Seat | _Rest]} = State) ->
+wait_trump({call, From},
+           {call_trump, Seat, Suit},
+           #state{order = [Seat | _Rest]} = State) ->
     Event = [{type, <<"trump_called">>}, {seat, Seat}, {suit, Suit}],
     table:broadcast(State#state.table, Event),
     State1 = deal3(State),
@@ -126,37 +132,42 @@ wait_trump({call_trump, Seat, Suit}, _From, #state{order = [Seat | _Rest]} = Sta
     AskCardEvent = [{type, <<"ask_card">>}, {seat, hd(State2#state.order)}],
     table:broadcast(State#state.table, AskCardEvent),
 
-    {reply, ok, wait_card, State2};
-wait_trump(_Event, _From, State) ->
-    {reply, {error, invalid}, wait_trump, State}.
+    {next_state, wait_card, State2, [{reply, From, ok}]};
+wait_trump({call, From}, _Event, State) ->
+    {keep_state, State, [{reply, From, {error, invalid}}]}.
 
-process_scores([S1, S2] = Scores, State) when S1 > 500, S1 > S2 ->
+process_scores(From, [S1, S2] = Scores, State) when S1 > 500, S1 > S2 ->
     Event = [{type, <<"game_done">>}, {seat, 0}, {scores, Scores}],
     table:broadcast(State#state.table, Event),
-    {stop, normal, ok, State};
-process_scores([S1, S2] = Scores, State) when S2 > 500, S2 > S1 ->
+    {stop_and_reply, normal, [{reply, From, ok}], State};
+process_scores(From, [S1, S2] = Scores, State) when S2 > 500, S2 > S1 ->
     Event = [{type, <<"game_done">>}, {seat, 1}, {scores, Scores}],
     table:broadcast(State#state.table, Event),
-    {stop, normal, ok, State};
-process_scores(_Scores, #state{dealer = Dealer} = State) ->
-    % no winnder yet
+    {stop_and_reply, normal, [{reply, From, ok}], State};
+process_scores(From, _Scores, #state{dealer = Dealer} = State) ->
+    % no winner yet
     State1 = new_hand(Dealer + 1, State),
-    {reply, ok, wait_trump, State1}.
+    {next_state, wait_trump, State1, [{reply, From, ok}]}.
 
-process_hand(#state{hscore = {S1, S2}, caller = Caller} = State) when S1 == S2 ->
+process_hand(From, #state{hscore = {S1, S2}, caller = Caller} = State) when S1 == S2 ->
     % Half bait
-    process_hand(S1 * Caller, S2 * ((Caller + 1) rem 2), ?tarabish_BaitType_HALF, State);
-process_hand(#state{hscore = {S1, S2}, caller = 0} = State) when S1 < S2 ->
+    process_hand(From,
+                 S1 * Caller,
+                 S2 * ((Caller + 1) rem 2),
+                 ?tarabish_BaitType_HALF,
+                 State);
+process_hand(From, #state{hscore = {S1, S2}, caller = 0} = State) when S1 < S2 ->
     % bait
-    process_hand(0, S1 + S2, ?tarabish_BaitType_FULL, State);
-process_hand(#state{hscore = {S1, S2}, caller = 1} = State) when S2 < S1 ->
+    process_hand(From, 0, S1 + S2, ?tarabish_BaitType_FULL, State);
+process_hand(From, #state{hscore = {S1, S2}, caller = 1} = State) when S2 < S1 ->
     % bait
-    process_hand(S1 + S2, 0, ?tarabish_BaitType_FULL, State);
-process_hand(#state{hscore = {S1, S2}} = State) ->
+    process_hand(From, S1 + S2, 0, ?tarabish_BaitType_FULL, State);
+process_hand(From, #state{hscore = {S1, S2}} = State) ->
     % normal
-    process_hand(S1, S2, ?tarabish_BaitType_NONE, State).
+    process_hand(From, S1, S2, ?tarabish_BaitType_NONE, State).
 
-process_hand(Score1,
+process_hand(From,
+             Score1,
              Score2,
              BaitType,
              #state{score = Score,
@@ -174,23 +185,25 @@ process_hand(Score1,
          {bait, BaitType}],
     table:broadcast(Table, Event),
 
-    process_scores(NewScoresList, State#state{score = list_to_tuple(NewScoresList)}).
+    process_scores(From, NewScoresList, State#state{score = list_to_tuple(NewScoresList)}).
 
-process_trick(LastWin, #state{trick = 9} = State) ->
+process_trick(From, LastWin, #state{trick = 9} = State) ->
     % TODO: add 20's and 50's
     State1 = add_hscore(LastWin, 10, State),
 
-    process_hand(State1);
-process_trick(LastWin, #state{trick = Trick} = State) ->
+    process_hand(From, State1);
+process_trick(From, LastWin, #state{trick = Trick} = State) ->
     Event = [{type, <<"ask_card">>}, {seat, LastWin}],
     table:broadcast(State#state.table, Event),
-
-    {reply, ok, wait_card, new_trick(LastWin, State#state{trick = Trick + 1})}.
+    {next_state,
+     wait_card,
+     new_trick(LastWin, State#state{trick = Trick + 1}),
+     [{reply, From, ok}]}.
 
 % First card of the trick
-process_card(Seat, Card, Rest, #state{ledin = ?tarabish_NONE} = State) ->
-    process_card(Seat, Card, Rest, State#state{ledin = Card#card.suit});
-process_card(Seat, Card, [], State) ->
+process_card(From, Seat, Card, Rest, #state{ledin = ?tarabish_NONE} = State) ->
+    process_card(From, Seat, Card, Rest, State#state{ledin = Card#card.suit});
+process_card(From, Seat, Card, [], State) ->
     InPlay = lists:reverse([{Card, Seat} | State#state.inplay]),
     BestSeat = best_hand(InPlay, State#state.trump),
     Event = [{type, <<"take_trick">>}, {seat, BestSeat}],
@@ -200,13 +213,13 @@ process_card(Seat, Card, [], State) ->
     CardScore = deck:score_cards(Cards, State#state.trump),
     State1 = add_hscore(BestSeat, CardScore, State),
 
-    process_trick(BestSeat, State1);
-process_card(Seat, Card, Rest, State) ->
+    process_trick(From, BestSeat, State1);
+process_card(From, Seat, Card, Rest, State) ->
     Event1 = [{type, <<"ask_card">>}, {seat, hd(Rest)}],
     table:broadcast(State#state.table, Event1),
 
     InPlay = [{Card, Seat} | State#state.inplay],
-    {reply, ok, wait_card, State#state{order = Rest, inplay = InPlay}}.
+    {keep_state, State#state{order = Rest, inplay = InPlay}, [{reply, From, ok}]}.
 
 to_RunType(twenty) ->
     ?tarabish_RunType_TWENTY;
@@ -214,24 +227,24 @@ to_RunType(fifty) ->
     ?tarabish_RunType_FIFTY.
 
 % Call run in the first trick only:
-wait_card({call_run, Seat},
-          _From,
+wait_card({call, From},
+          {call_run, Seat},
           #state{order = [Seat | _Rest],
                  trick = 1,
                  runs = Runs} =
               State) ->
     case runs:call_run(Runs, Seat) of
         {{error, Reason}, Runs2} ->
-            {reply, {error, Reason}, wait_card, State#state{runs = Runs2}};
+            {keep_state, State#state{runs = Runs2}, [{reply, From, {error, Reason}}]};
         {Type, Runs2} ->
             EType = to_RunType(Type),
             Event = [{type, <<"call_run">>}, {seat, Seat}, {run, EType}],
             table:broadcast(State#state.table, Event),
-            {reply, ok, wait_card, State#state{runs = Runs2}}
+            {keep_state, State#state{runs = Runs2}, [{reply, From, ok}]}
     end;
 % TODO: no way to show run in 3ed if missed in 2nd
-wait_card({show_run, Seat},
-          _From,
+wait_card({call, From},
+          {show_run, Seat},
           #state{order = [Seat | Rest],
                  trick = 2,
                  runs = Runs,
@@ -239,14 +252,14 @@ wait_card({show_run, Seat},
               State) ->
     case runs:show_run(Runs, Seat, Rest) of
         {{error, Reason}, Runs2} ->
-            {reply, {error, Reason}, wait_card, State#state{runs = Runs2}};
+            {keep_state, State#state{runs = Runs2}, [{reply, From, {error, Reason}}]};
         {{Type, Cards, Score}, Runs2} ->
             EType = to_RunType(Type),
             SerCards = protocol:seralize_cards(Cards),
             Event = [{type, <<"show_run">>}, {seat, Seat}, {run, EType}, {cards, SerCards}],
             table:broadcast(State#state.table, Event),
             State1 = add_hscore(Seat, Score, State),
-            {reply, ok, wait_card, State1#state{runs = Runs2, runShown = true}};
+            {keep_state, State1#state{runs = Runs2, runShown = true}, [{reply, From, ok}]};
         {{equal, Type, High, Trump, OtherSeat}, Runs2} ->
             EType = to_RunType(Type),
             Event =
@@ -259,7 +272,7 @@ wait_card({show_run, Seat},
                  {other_seat, OtherSeat}],
             table:broadcast(State#state.table, Event),
             % Run counts for no one:
-            {reply, ok, wait_card, State#state{runs = Runs2, runShown = true}};
+            {keep_state, State#state{runs = Runs2, runShown = true}, [{reply, From, ok}]};
         % TODO: should we always announce trump, or only when same high?
         {{better, Type, High, Trump, OtherSeat}, Runs2} ->
             EType = to_RunType(Type),
@@ -273,10 +286,10 @@ wait_card({show_run, Seat},
                  {other_seat, OtherSeat}],
             table:broadcast(State#state.table, Event),
             % Not Shown, the better can still show:
-            {reply, ok, wait_card, State#state{runs = Runs2}}
+            {keep_state, State#state{runs = Runs2}, [{reply, From, ok}]}
     end;
-wait_card({play_card, Seat, #card{suit = Suit, value = Value} = Card},
-          _From,
+wait_card({call, From},
+          {play_card, Seat, #card{suit = Suit, value = Value} = Card},
           #state{order = [Seat | Rest],
                  ledin = LedIn,
                  trump = Trump,
@@ -293,15 +306,19 @@ wait_card({play_card, Seat, #card{suit = Suit, value = Value} = Card},
             NewHands = setelement(Seat + 1, State#state.hands, NewHand),
             case deck:trump_higher(Value, HighTrump) of
                 true when Suit == Trump ->
-                    process_card(Seat, Card, Rest, State#state{hands = NewHands, htrump = Value});
+                    process_card(From,
+                                 Seat,
+                                 Card,
+                                 Rest,
+                                 State#state{hands = NewHands, htrump = Value});
                 _ ->
-                    process_card(Seat, Card, Rest, State#state{hands = NewHands})
+                    process_card(From, Seat, Card, Rest, State#state{hands = NewHands})
             end;
         false ->
-            {reply, {error, invalid}, wait_card, State}
+            {keep_state, State, [{reply, From, {error, invalid}}]}
     end;
-wait_card({play_bella, Seat},
-          From,
+wait_card({call, From},
+          {play_bella, Seat},
           #state{order = [Seat | _Rest],
                  ledin = LedIn,
                  trump = Trump,
@@ -310,7 +327,7 @@ wait_card({play_bella, Seat},
               State) ->
     case runs:has_bella(Runs, Seat) of
         false ->
-            {reply, {error, invalid}, wait_card, State};
+            {keep_state, State, [{reply, From, {error, invalid}}]};
         true ->
             Hand = element(Seat + 1, State#state.hands),
             case rules:valid_bella(Hand, LedIn, Trump, HighTrump) of
@@ -319,67 +336,13 @@ wait_card({play_bella, Seat},
                     table:broadcast(State#state.table, EventB),
 
                     State1 = add_hscore(Seat, 20, State),
-                    wait_card({play_card, Seat, Card}, From, State1);
+                    wait_card({call, From}, {play_card, Seat, Card}, State1);
                 false ->
-                    {reply, {error, invalid}, wait_card, State}
+                    {keep_state, State, [{reply, From, {error, invalid}}]}
             end
     end;
-wait_card(_Event, _From, State) ->
-    {reply, {error, invalid}, wait_card, State}.
-
-%% --------------------------------------------------------------------
-%% Func: StateName/2
-%% Returns: {next_state, NextStateName, NextStateData}          |
-%%          {next_state, NextStateName, NextStateData, Timeout} |
-%%          {stop, Reason, NewStateData}
-%% --------------------------------------------------------------------
-state_name(_Event, State) ->
-    {next_state, state_name, State}.
-
-%% --------------------------------------------------------------------
-%% Func: StateName/3
-%% Returns: {next_state, NextStateName, NextStateData}            |
-%%          {next_state, NextStateName, NextStateData, Timeout}   |
-%%          {reply, Reply, NextStateName, NextStateData}          |
-%%          {reply, Reply, NextStateName, NextStateData, Timeout} |
-%%          {stop, Reason, NewStateData}                          |
-%%          {stop, Reason, Reply, NewStateData}
-%% --------------------------------------------------------------------
-state_name(_Event, _From, State) ->
-    {reply, {error, bad_state}, state_name, State}.
-
-%% --------------------------------------------------------------------
-%% Func: handle_event/3
-%% Returns: {next_state, NextStateName, NextStateData}          |
-%%          {next_state, NextStateName, NextStateData, Timeout} |
-%%          {stop, Reason, NewStateData}
-%% --------------------------------------------------------------------
-handle_event(stop, _StateName, StateData) ->
-    {stop, normal, StateData};
-handle_event(_Event, StateName, State) ->
-    {next_state, StateName, State}.
-
-%% --------------------------------------------------------------------
-%% Func: handle_sync_event/4
-%% Returns: {next_state, NextStateName, NextStateData}            |
-%%          {next_state, NextStateName, NextStateData, Timeout}   |
-%%          {reply, Reply, NextStateName, NextStateData}          |
-%%          {reply, Reply, NextStateName, NextStateData, Timeout} |
-%%          {stop, Reason, NewStateData}                          |
-%%          {stop, Reason, Reply, NewStateData}
-%% --------------------------------------------------------------------
-handle_sync_event(_Event, _From, StateName, State) ->
-    Reply = ok,
-    {reply, Reply, StateName, State}.
-
-%% --------------------------------------------------------------------
-%% Func: handle_info/3
-%% Returns: {next_state, NextStateName, NextStateData}          |
-%%          {next_state, NextStateName, NextStateData, Timeout} |
-%%          {stop, Reason, NewStateData}
-%% --------------------------------------------------------------------
-handle_info(_Info, StateName, State) ->
-    {next_state, StateName, State}.
+wait_card({call, From}, _Event, State) ->
+    {keep_state, State, [{reply, From, {error, invalid}}]}.
 
 %% --------------------------------------------------------------------
 %% Func: terminate/3
