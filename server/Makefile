@@ -2,6 +2,9 @@
 all: 
 	rebar3 compile
 
+format:
+	rebar3 format
+
 unit: all
 	rebar3 eunit
 
