@@ -26,9 +26,14 @@
     devShells = forEachSupportedSystem ({pkgs}: {
       default = pkgs.mkShell {
         packages = with pkgs; [
+          thrift
+
           pkgs-beam.erlang
           pkgs-beam.rebar3
           pkgs-beam.erlang-ls
+
+          nodejs
+          pnpm
         ];
         shellHook = ''
         '';
