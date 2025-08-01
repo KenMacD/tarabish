@@ -65,7 +65,8 @@ init(Req, _Opts) ->
     {cowboy_websocket, Req, #state{}}.
 
 websocket_init(State) ->
-    erlang:start_timer(1000, self(), <<"Hello!">>),
+    % Set up ping timer to prevent timeouts (every 10 seconds)
+    erlang:start_timer(10000, self(), ping),
     {ok, State}.
 
 websocket_handle({text, Msg}, #state{client = Client} = State) ->
@@ -111,17 +112,17 @@ websocket_info({client, Client, Id}, State) ->
 websocket_info({tables, Tables}, State) ->
     Event = jsx:encode([{type, <<"tables">>}, {tables, Tables}]),
     {reply, {text, Event}, State};
-websocket_info({timeout, Msg}, State) ->
-    % erlang:start_timer(5000, self(), <<".">>),
-    {reply, {text, Msg}, State};
+websocket_info({timeout, _Ref, ping}, State) ->
+    erlang:start_timer(5000, self(), ping),
+    {reply, ping, State};
 websocket_info(_Info, State) ->
     {ok, State}.
 
-terminate(_Reason, _Req, #state{client = undefined}) ->
-    io:format("Websocket terminated~n"),
+terminate(Reason, _Req, #state{client = undefined}) ->
+    io:format("Websocket terminated on non-client: ~p~n", [Reason]),
     ok;
-terminate(_Reason, _Req, #state{client = Client}) ->
-    io:format("Websocket terminated~n"),
+terminate(Reason, _Req, #state{client = Client}) ->
+    io:format("Websocket terminated on client: ~p~n", [Reason]),
     client:quit(Client),
     ok.
 
