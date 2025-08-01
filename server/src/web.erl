@@ -72,7 +72,7 @@ websocket_handle({text, Msg}, #state{client = Client} = State) ->
     Data = jsx:decode(Msg, [{labels, existing_atom}]),
 
     io:format("Message: ~p~n", [Data]),
-    Method = proplists:get_value(method, Data),
+    Method = maps:get(method, Data),
     io:format("Method: ~p~n", [Method]),
     % TODO: Send error event if this fails:
     try binary_to_existing_atom(Method, utf8) of
@@ -151,7 +151,7 @@ get_args(Params, Data) ->
 get_args(Values, [], _Data) ->
     {ok, Values};
 get_args(Values, [P | Rest], Data) ->
-    Value = proplists:get_value(P, Data),
+    Value = maps:get(P, Data),
     case Value of
         undefined ->
             {error};
