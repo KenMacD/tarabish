@@ -5,8 +5,8 @@
 -export([deseralize_card/1, seralize_cards/1, seralize_card/1, seralize_hands/1]).
 
 deseralize_card(Card) ->
-    Value = proplists:get_value(value, Card),
-    Suit = proplists:get_value(suit, Card),
+    Value = maps:get(value, Card),
+    Suit = maps:get(suit, Card),
     #card{value = Value, suit = Suit}.
 
 seralize_card(#card{value = Value, suit = Suit}) ->
