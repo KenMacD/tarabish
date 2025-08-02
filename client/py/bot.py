@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 
 # Basic bot to join a table and call trump.
 
@@ -6,7 +6,7 @@ import sys
 import json
 import random
 
-import websocket
+from websocket import WebSocketApp
 
 myseat = -1
 cards = []
@@ -17,32 +17,32 @@ def tome(event):
     return False
 
 def wssend(ws, method, **kwargs):
-    print "Sending method %s" %(method,)
+    print("Sending method %s" %(method,))
     try:
         message = {"method": method}
         message.update(kwargs)
         jmsg = json.dumps(message)
         ws.send(jmsg)
     except Exception as e:
-        print "Error sending: " + str(e)
+        print("Error sending: " + str(e))
 
 def on_open(ws):
-    print "On open called"
+    print("On open called")
     name = "User%d" %(random.randint(1000, 9999))
-    print "Name: " + name
+    print("Name: " + name)
     wssend(ws, "login", name=name)
 
 def on_message(ws, message):
     global cards
-    print("< " + message)
+    print("< " + str(message))
     try:
         event = json.loads(message)
     except:
-        print "Load failed"
+        print("Load failed")
         return
 
     mtype = event['type']
-    print "Type: %s" %(mtype,)
+    print("Type: %s" %(mtype,))
 
     if mtype == "valid_login":
         wssend(ws, "get_tables")
@@ -78,7 +78,7 @@ def on_message(ws, message):
             wssend(ws, "play_card", table_id=1, card = {"value":val, "suit":suit})
 
 
-ws = websocket.WebSocketApp("ws://127.0.0.1:42745/websocket",
+ws = WebSocketApp("ws://127.0.0.1:42745/websocket",
         on_message = on_message)
 ws.on_open = on_open
 ws.run_forever()
