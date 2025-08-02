@@ -9,6 +9,7 @@ import random
 from websocket import WebSocketApp
 
 myseat = -1
+mytable = -1
 cards = []
 
 def tome(event):
@@ -59,6 +60,9 @@ def on_message(ws, message):
                     myseat = seat["num"]
                     wssend(ws, "sit", table_id=tid, seat=seat["num"])
                     return
+    elif mtype == "table_view_sit":
+        mytable = event['tableId']
+        wssend(ws, "start_game", table_id=mytable)
     elif mtype == "deal":
         for card in event['dealt']:
             suit = card['suit']
