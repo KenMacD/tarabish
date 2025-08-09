@@ -11,3 +11,4 @@ api/target
 *.swo
 
 /.direnv/
+.aider.*
