@@ -1,0 +1,127 @@
+.table-container {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background-color: #27462c;
+  color: white;
+  font-family: Arial, sans-serif;
+}
+
+.table-layout {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  justify-content: space-between;
+  padding: 20px;
+}
+
+.middle-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex: 1;
+}
+
+.seat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px;
+  min-width: 120px;
+}
+
+.seat-north {
+  align-self: center;
+}
+
+.seat-south {
+  align-self: center;
+}
+
+.seat-west {
+  align-items: flex-start;
+}
+
+.seat-east {
+  align-items: flex-end;
+}
+
+.player-name {
+  font-weight: bold;
+  margin-bottom: 10px;
+  padding: 5px 10px;
+  border-radius: 5px;
+  transition: background-color 0.3s ease;
+}
+
+.occupied-seat {
+  background-color: rgba(0, 0, 0, 0.3);
+  color: white;
+}
+
+.empty-seat {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.6);
+  font-style: italic;
+}
+
+.player-cards {
+  display: flex;
+  gap: 5px;
+}
+
+.play-area {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 300px;
+  min-height: 200px;
+  background-color: rgba(0, 0, 0, 0.2);
+  border-radius: 10px;
+  margin: 0 20px;
+}
+
+.played-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 10px;
+  width: 200px;
+  height: 150px;
+  place-items: center;
+}
+
+.hand-area {
+  background-color: rgba(0, 0, 0, 0.3);
+  padding: 20px;
+  border-top: 2px solid rgba(255, 255, 255, 0.2);
+}
+
+.player-hand {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .table-layout {
+    padding: 10px;
+  }
+
+  .middle-row {
+    margin: 10px 0;
+  }
+
+  .play-area {
+    min-width: 200px;
+    min-height: 150px;
+    margin: 0 10px;
+  }
+
+  .seat {
+    min-width: 80px;
+  }
+}

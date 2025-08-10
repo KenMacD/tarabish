@@ -79,6 +79,8 @@ function table(state = {}, action) {
           return {
             ...state,
             seat: msg.seat,
+            tableId: msg.table_view && msg.table_view.tableId,
+            seats: (msg.table_view && msg.table_view.seats) || [],
           };
         default:
           break;
@@ -102,9 +104,14 @@ function seat(position) {
         let msg = action.msg;
         switch (msg.type) {
           case "table_view_sit":
+            const seats = (msg.table_view && msg.table_view.seats) || [];
+            const seatIndex = (position + msg.seat) % 4;
+            const seatData = seats[seatIndex];
             return {
               ...state,
-              my_num: (position + msg.seat) % 4,
+              my_num: seatIndex,
+              name: (seatData && seatData.name) || "",
+              isOpen: seatData ? seatData.isOpen : true,
             };
           default:
             break;
