@@ -7,7 +7,8 @@ defmodule Tarabish.CardGame do
     :phase,
     :seats,
     :deck,
-    :hands
+    :hands,
+    :observers
   ]
 
   defmodule Player do
@@ -40,7 +41,8 @@ defmodule Tarabish.CardGame do
           phase: :waiting | :dealt,
           seats: map(),
           deck: list(Card.t()),
-          hands: map()
+          hands: map(),
+          observers: map()
         }
 
   @doc """
@@ -57,7 +59,8 @@ defmodule Tarabish.CardGame do
         west: nil
       },
       deck: create_deck(),
-      hands: %{}
+      hands: %{},
+      observers: %{}
     }
   end
 
@@ -161,6 +164,46 @@ defmodule Tarabish.CardGame do
   def all_players_ready?(game_state) do
     players = players(game_state)
     length(players) == 4 and Enum.all?(players, & &1.ready)
+  end
+
+  @doc """
+  Add an observer to the game.
+  """
+  @spec add_observer(t(), String.t(), String.t()) :: t()
+  def add_observer(game_state, observer_id, observer_name) do
+    %{
+      game_state
+      | observers: Map.put(game_state.observers, observer_id, observer_name)
+    }
+  end
+
+  @doc """
+  Remove an observer from the game.
+  """
+  @spec remove_observer(t(), String.t()) :: t()
+  def remove_observer(game_state, observer_id) do
+    %{
+      game_state
+      | observers: Map.delete(game_state.observers, observer_id)
+    }
+  end
+
+  @doc """
+  Get all observers in the game.
+  """
+  @spec observers(t()) :: map()
+  def observers(game_state) do
+    game_state.observers
+  end
+
+  @doc """
+  Get total number of people (players + observers) in the game.
+  """
+  @spec total_people(t()) :: non_neg_integer()
+  def total_people(game_state) do
+    player_count = length(players(game_state))
+    observer_count = map_size(game_state.observers)
+    player_count + observer_count
   end
 
   @doc """

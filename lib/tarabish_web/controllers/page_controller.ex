@@ -2,6 +2,6 @@ defmodule TarabishWeb.PageController do
   use TarabishWeb, :controller
 
   def home(conn, _params) do
-    render(conn, :home)
+    redirect(conn, to: "/games")
   end
 end

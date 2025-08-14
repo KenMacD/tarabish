@@ -1,13 +1,13 @@
 defmodule Tarabish.GameServerTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Tarabish.GameManager
   alias Tarabish.GameServer
 
   setup do
-    # Start the application to ensure the supervisor and registry are available
+    # Ensure the application is started
     Application.ensure_all_started(:tarabish)
-
+    
     # Create a new game for each test
     {:ok, game_id} = GameManager.create_game()
     {:ok, game_id: game_id}

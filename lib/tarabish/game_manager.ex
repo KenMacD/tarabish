@@ -4,6 +4,7 @@ defmodule Tarabish.GameManager do
   """
 
   alias Tarabish.GameServer
+  alias Tarabish.CardGame
 
   @type game_id :: String.t()
 
@@ -43,6 +44,35 @@ defmodule Tarabish.GameManager do
     case Registry.lookup(Tarabish.GameRegistry, game_id) do
       [{pid, _}] -> {:ok, pid}
       [] -> {:error, :not_found}
+    end
+  end
+
+  @doc """
+  Lists all active games with their basic information.
+  """
+  @spec list_active_games() :: [%{id: game_id(), player_count: non_neg_integer(), status: atom()}]
+  def list_active_games() do
+    case Registry.select(Tarabish.GameRegistry, [{{:"$1", :_, :_}, [], [:"$1"]}]) do
+      [] ->
+        []
+
+      game_ids ->
+        Enum.map(game_ids, fn game_id ->
+          case GameServer.get_game_state(game_id) do
+            nil ->
+              nil
+
+            game_state ->
+              players = CardGame.players(game_state)
+              %{
+                id: game_id,
+                player_count: length(players),
+                total_people: CardGame.total_people(game_state),
+                status: game_state.phase
+              }
+          end
+        end)
+        |> Enum.reject(&is_nil/1)
     end
   end
 

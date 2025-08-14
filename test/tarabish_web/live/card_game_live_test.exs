@@ -1,5 +1,5 @@
 defmodule TarabishWeb.CardGameLiveTest do
-  use TarabishWeb.ConnCase, async: false
+  use TarabishWeb.ConnCase, async: true
 
   import Phoenix.LiveViewTest
 

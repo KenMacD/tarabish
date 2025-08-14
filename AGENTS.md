@@ -7,13 +7,14 @@ This is a web application written using the Phoenix web framework.
 
 ### Multi-game support
 
-This application supports multiple concurrent games, each with a unique ID and URL path like `/game/#{game_id}`. The implementation uses:
+This application now supports multiple concurrent games, each with a unique ID and URL path like `/game/#{game_id}`. The implementation uses:
 
 - `GameManager` module to create and manage multiple game instances
 - `GameServer` processes supervised by `DynamicSupervisor` with unique names registered in the `GameRegistry`
 - Each game runs in its own isolated process
-- LiveView routes updated to support both creating new games (`/game`) and accessing existing ones (`/game/:game_id`)
 - Games are automatically cleaned up when they have no players remaining
+- A game lobby at `/games` shows all active games and allows creating new ones
+- The home page (`/`) redirects to the game lobby
 
 ### Useful development commands
 

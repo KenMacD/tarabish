@@ -26,8 +26,12 @@ defmodule Tarabish.GameServer do
     GenServer.call(via_tuple(game_id), {:toggle_player_ready, player_id})
   end
 
-  def reset_game(game_id) do
-    GenServer.call(via_tuple(game_id), :reset_game)
+  def add_observer(game_id, observer_id, observer_name) do
+    GenServer.call(via_tuple(game_id), {:add_observer, observer_id, observer_name})
+  end
+
+  def remove_observer(game_id, observer_id) do
+    GenServer.call(via_tuple(game_id), {:remove_observer, observer_id})
   end
 
   # Server Callbacks
@@ -87,6 +91,18 @@ defmodule Tarabish.GameServer do
         updated_game_state
       end
 
+    {:reply, updated_game_state, %{state | game_state: updated_game_state}}
+  end
+
+  @impl true
+  def handle_call({:add_observer, observer_id, observer_name}, _from, state) do
+    updated_game_state = CardGame.add_observer(state.game_state, observer_id, observer_name)
+    {:reply, updated_game_state, %{state | game_state: updated_game_state}}
+  end
+
+  @impl true
+  def handle_call({:remove_observer, observer_id}, _from, state) do
+    updated_game_state = CardGame.remove_observer(state.game_state, observer_id)
     {:reply, updated_game_state, %{state | game_state: updated_game_state}}
   end
 

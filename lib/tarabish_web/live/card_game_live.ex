@@ -12,24 +12,40 @@ defmodule TarabishWeb.CardGameLive do
         # Get the current game state from the GameServer
         game_state = GameServer.get_game_state(game_id)
 
-        if connected?(socket) do
-          # Subscribe to game updates for this specific game
-          TarabishWeb.Endpoint.subscribe("game:#{game_id}")
-        end
+        {observer_id, updated_game_state} = 
+          if connected?(socket) do
+            # Subscribe to game updates for this specific game
+            TarabishWeb.Endpoint.subscribe("game:#{game_id}")
+            
+            # Add observer to the game
+            observer_id = generate_observer_id()
+            observer_name = "Observer #{observer_id |> String.slice(0, 8)}"
+            updated_game_state = GameServer.add_observer(game_id, observer_id, observer_name)
+            
+            # Broadcast the update to all connected clients for this specific game
+            TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
+              game_state: updated_game_state
+            })
+            
+            {observer_id, updated_game_state}
+          else
+            {nil, game_state}
+          end
 
         socket =
           socket
           |> assign(:game_id, game_id)
-          |> assign(:game_state, game_state)
+          |> assign(:game_state, updated_game_state)
           |> assign(:player_id, nil)
           |> assign(:player_name, nil)
           |> assign(:selected_seat, nil)
+          |> assign(:observer_id, observer_id)
 
         {:ok, socket}
 
       {:error, :not_found} ->
         # Game not found, redirect to create a new game
-        {:ok, push_navigate(socket, to: "/game")}
+        {:ok, push_navigate(socket, to: "/games")}
     end
   end
 
@@ -49,8 +65,8 @@ defmodule TarabishWeb.CardGameLive do
         end
 
       _ ->
-        # Default behavior - redirect to create a new game
-        {:ok, push_navigate(socket, to: "/game")}
+        # Default behavior - redirect to the game lobby
+        {:ok, push_navigate(socket, to: "/games")}
     end
   end
 
@@ -139,8 +155,8 @@ defmodule TarabishWeb.CardGameLive do
     <%= if @player do %>
       <div class="bg-base-100 rounded-box p-4 flex flex-col items-center">
         <div class="avatar placeholder mb-2">
-          <div class="bg-neutral text-neutral-content rounded-full w-12">
-            <span>{String.at(@player.name, 0)}</span>
+          <div class="bg-neutral text-neutral-content rounded-full w-12 h-12 flex items-center justify-center">
+            <span class="text-lg leading-none flex items-center justify-center">{String.at(@player.name, 0)}</span>
           </div>
         </div>
         <p class="font-medium text-center">{@player.name}</p>
@@ -158,8 +174,8 @@ defmodule TarabishWeb.CardGameLive do
         class={"bg-base-100 rounded-box p-4 flex flex-col items-center w-full h-full #{if @selected_seat == @seat, do: "border-2 border-primary", else: "hover:bg-base-300"}"}
       >
         <div class="avatar placeholder mb-2">
-          <div class="bg-neutral text-neutral-content rounded-full w-12">
-            <span>{String.at(to_string(@seat), 0) |> String.upcase()}</span>
+          <div class="bg-neutral text-neutral-content rounded-full w-12 h-12 flex items-center justify-center">
+            <span class="text-lg leading-none flex items-center justify-center">{String.at(to_string(@seat), 0) |> String.upcase()}</span>
           </div>
         </div>
         <p class="font-medium">{String.capitalize(to_string(@seat))} Seat</p>
@@ -249,8 +265,8 @@ defmodule TarabishWeb.CardGameLive do
     <div class={"bg-base-100 rounded-box p-4 flex flex-col items-center #{if @player && @player.id == @player_id, do: "border-2 border-primary", else: ""}"}>
       <%= if @player do %>
         <div class="avatar placeholder mb-2">
-          <div class="bg-neutral text-neutral-content rounded-full w-12">
-            <span>{String.at(@player.name, 0)}</span>
+          <div class="bg-neutral text-neutral-content rounded-full w-12 h-12 flex items-center justify-center">
+            <span class="text-lg leading-none flex items-center justify-center">{String.at(@player.name, 0)}</span>
           </div>
         </div>
         <p class="font-medium text-center">{@player.name}</p>
@@ -262,8 +278,8 @@ defmodule TarabishWeb.CardGameLive do
         <% end %>
       <% else %>
         <div class="avatar placeholder mb-2">
-          <div class="bg-neutral text-neutral-content rounded-full w-12">
-            <span>{String.at(to_string(@seat), 0) |> String.upcase()}</span>
+          <div class="bg-neutral text-neutral-content rounded-full w-12 h-12 flex items-center justify-center">
+            <span class="text-lg leading-none flex items-center justify-center">{String.at(to_string(@seat), 0) |> String.upcase()}</span>
           </div>
         </div>
         <p class="font-medium">{String.capitalize(to_string(@seat))} Seat</p>
@@ -347,7 +363,7 @@ defmodule TarabishWeb.CardGameLive do
 
       {:error, :not_found} ->
         # Game no longer exists, redirect to create a new game
-        {:noreply, push_navigate(socket, to: "/game")}
+        {:noreply, push_navigate(socket, to: "/games")}
     end
   end
 
@@ -434,10 +450,35 @@ defmodule TarabishWeb.CardGameLive do
       end
     end
 
+    # If the user was an observer, remove them
+    if socket.assigns.observer_id do
+      observer_id = socket.assigns.observer_id
+      game_id = socket.assigns.game_id
+
+      # Remove observer from game via GameServer
+      case GameManager.get_game_pid(game_id) do
+        {:ok, _pid} ->
+          updated_game_state = GameServer.remove_observer(game_id, observer_id)
+
+          # Broadcast the update to all connected clients for this specific game
+          TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
+            game_state: updated_game_state
+          })
+
+        {:error, :not_found} ->
+          # Game no longer exists, nothing to do
+          :ok
+      end
+    end
+
     :ok
   end
 
   defp generate_player_id() do
     :crypto.strong_rand_bytes(16) |> Base.encode16()
+  end
+
+  defp generate_observer_id() do
+    "obs_" <> (:crypto.strong_rand_bytes(16) |> Base.encode16())
   end
 end
