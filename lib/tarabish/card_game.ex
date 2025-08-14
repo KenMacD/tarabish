@@ -1,0 +1,208 @@
+defmodule Tarabish.CardGame do
+  @moduledoc """
+  Module to handle the card game logic.
+  """
+
+  defstruct [
+    :phase,
+    :seats,
+    :deck,
+    :hands
+  ]
+
+  defmodule Player do
+    @moduledoc """
+    Represents a player in the card game.
+    """
+    defstruct [:id, :name, :ready, :seat]
+
+    @type t :: %__MODULE__{
+            id: String.t(),
+            name: String.t(),
+            ready: boolean(),
+            seat: Tarabish.CardGame.seat()
+          }
+  end
+
+  defmodule Card do
+    @moduledoc """
+    Represents a playing card.
+    """
+    defstruct [:suit, :rank]
+
+    @type suit :: :hearts | :diamonds | :clubs | :spades
+    @type rank :: :ace | 2..10 | :jack | :queen | :king
+    @type t :: %__MODULE__{suit: suit(), rank: rank()}
+  end
+
+  @type seat :: :north | :south | :east | :west
+  @type t :: %__MODULE__{
+          phase: :waiting | :dealt,
+          seats: map(),
+          deck: list(Card.t()),
+          hands: map()
+        }
+
+  @doc """
+  Initialize a new game state.
+  """
+  @spec init_game() :: t()
+  def init_game() do
+    %__MODULE__{
+      phase: :waiting,
+      seats: %{
+        north: nil,
+        south: nil,
+        east: nil,
+        west: nil
+      },
+      deck: create_deck(),
+      hands: %{}
+    }
+  end
+
+  @doc """
+  Create a standard 52-card deck.
+  """
+  @spec create_deck() :: list(Card.t())
+  def create_deck() do
+    suits = [:hearts, :diamonds, :clubs, :spades]
+    ranks = [:ace, 2, 3, 4, 5, 6, 7, 8, 9, 10, :jack, :queen, :king]
+
+    for suit <- suits, rank <- ranks do
+      %Card{suit: suit, rank: rank}
+    end
+  end
+
+  @doc """
+  Get list of available seats.
+  """
+  @spec available_seats(t()) :: list(seat())
+  def available_seats(game_state) do
+    game_state.seats
+    |> Enum.filter(fn {_seat, player} -> is_nil(player) end)
+    |> Enum.map(fn {seat, _player} -> seat end)
+  end
+
+  @doc """
+  Check if a seat is available.
+  """
+  @spec seat_available?(t(), seat()) :: boolean()
+  def seat_available?(game_state, seat) do
+    is_nil(game_state.seats[seat])
+  end
+
+  @doc """
+  Add a player to a specific seat.
+  """
+  @spec add_player_to_seat(t(), String.t(), String.t(), seat()) :: t()
+  def add_player_to_seat(game_state, player_id, player_name, seat) do
+    if seat_available?(game_state, seat) and Enum.count(players(game_state)) < 4 do
+      player = %Player{id: player_id, name: player_name, ready: false, seat: seat}
+      updated_seats = Map.put(game_state.seats, seat, player)
+      %{game_state | seats: updated_seats}
+    else
+      game_state
+    end
+  end
+
+  @doc """
+  Remove a player from the game.
+  """
+  @spec remove_player(t(), String.t()) :: t()
+  def remove_player(game_state, player_id) do
+    # Find the player's seat
+    {seat, _player} =
+      Enum.find(game_state.seats, fn {_seat, player} ->
+        player && player.id == player_id
+      end) || {nil, nil}
+
+    if seat do
+      # Remove player from their seat
+      updated_seats = Map.put(game_state.seats, seat, nil)
+      hands = Map.delete(game_state.hands, player_id)
+      %{game_state | seats: updated_seats, hands: hands}
+    else
+      game_state
+    end
+  end
+
+  @doc """
+  Toggle a player's ready status.
+  """
+  @spec toggle_player_ready(t(), String.t()) :: t()
+  def toggle_player_ready(game_state, player_id) do
+    updated_seats =
+      Enum.into(game_state.seats, %{}, fn {seat, player} ->
+        if player && player.id == player_id do
+          {seat, %{player | ready: !player.ready}}
+        else
+          {seat, player}
+        end
+      end)
+
+    %{game_state | seats: updated_seats}
+  end
+
+  @doc """
+  Get all players in the game.
+  """
+  @spec players(t()) :: list(Player.t())
+  def players(game_state) do
+    game_state.seats
+    |> Map.values()
+    |> Enum.filter(&(&1 != nil))
+  end
+
+  @doc """
+  Check if all players are ready.
+  """
+  @spec all_players_ready?(t()) :: boolean()
+  def all_players_ready?(game_state) do
+    players = players(game_state)
+    length(players) == 4 and Enum.all?(players, & &1.ready)
+  end
+
+  @doc """
+  Deal cards to all players.
+  """
+  @spec deal_cards(t()) :: t()
+  def deal_cards(game_state) do
+    # Get all players
+    players = players(game_state)
+
+    # Shuffle the deck
+    shuffled_deck = Enum.shuffle(game_state.deck)
+
+    # Deal 13 cards to each player
+    {hands, _remaining_deck} =
+      Enum.reduce(players, {%{}, shuffled_deck}, fn player, {acc_hands, deck} ->
+        {player_cards, remaining_deck} = Enum.split(deck, 13)
+        {Map.put(acc_hands, player.id, player_cards), remaining_deck}
+      end)
+
+    # Update game state
+    %{game_state | phase: :dealt, hands: hands}
+  end
+
+  @doc """
+  Reset game to waiting phase, keeping players but clearing hands and ready status.
+  """
+  @spec reset_to_waiting(t()) :: t()
+  def reset_to_waiting(game_state) do
+    # Reset to waiting phase, keep players but clear hands and ready status
+    %{
+      game_state
+      | phase: :waiting,
+        hands: %{},
+        seats:
+          Enum.into(game_state.seats, %{}, fn {seat, player} ->
+            if player do
+              {seat, %{player | ready: false}}
+            else
+              {seat, player}
+            end
+          end)
+    }
+  end
+end

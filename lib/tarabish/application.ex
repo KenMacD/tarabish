@@ -14,6 +14,7 @@ defmodule Tarabish.Application do
        repos: Application.fetch_env!(:tarabish, :ecto_repos), skip: skip_migrations?()},
       {DNSCluster, query: Application.get_env(:tarabish, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Tarabish.PubSub},
+      Tarabish.GameServer,
       # Start a worker by calling: Tarabish.Worker.start_link(arg)
       # {Tarabish.Worker, arg},
       # Start to serve requests, typically the last entry

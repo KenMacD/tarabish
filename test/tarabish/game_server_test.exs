@@ -1,0 +1,123 @@
+defmodule Tarabish.GameServerTest do
+  use ExUnit.Case, async: false
+
+  alias Tarabish.GameServer
+
+  setup do
+    # Reset the game server to initial state before each test
+    GameServer.reset_game()
+    :ok
+  end
+
+  describe "game server" do
+    test "starts with initial game state" do
+      game_state = GameServer.get_game_state()
+
+      assert game_state.phase == :waiting
+      assert game_state.seats.north == nil
+      assert game_state.seats.south == nil
+      assert game_state.seats.east == nil
+      assert game_state.seats.west == nil
+    end
+
+    test "can add a player to a seat" do
+      player_id = "player1"
+      player_name = "Alice"
+
+      game_state = GameServer.add_player_to_seat(player_id, player_name, :north)
+      north_player = game_state.seats.north
+
+      assert north_player != nil
+      assert north_player.id == player_id
+      assert north_player.name == player_name
+      assert north_player.seat == :north
+    end
+
+    test "can remove a player" do
+      player_id = "player1"
+      player_name = "Alice"
+
+      # Add player
+      GameServer.add_player_to_seat(player_id, player_name, :north)
+      game_state = GameServer.get_game_state()
+      assert game_state.seats.north != nil
+
+      # Remove player
+      updated_game_state = GameServer.remove_player(player_id)
+      assert updated_game_state.seats.north == nil
+    end
+
+    test "can toggle player ready status" do
+      player_id = "player1"
+      player_name = "Alice"
+
+      # Add player
+      GameServer.add_player_to_seat(player_id, player_name, :north)
+
+      # Toggle ready status
+      game_state = GameServer.toggle_player_ready(player_id)
+      assert game_state.seats.north.ready == true
+
+      # Toggle again
+      game_state = GameServer.toggle_player_ready(player_id)
+      assert game_state.seats.north.ready == false
+    end
+
+    test "deals cards when all players are ready" do
+      # Add all players
+      GameServer.add_player_to_seat("player1", "Alice", :north)
+      GameServer.add_player_to_seat("player2", "Bob", :south)
+      GameServer.add_player_to_seat("player3", "Charlie", :east)
+      GameServer.add_player_to_seat("player4", "David", :west)
+
+      # Make all players ready
+      GameServer.toggle_player_ready("player1")
+      GameServer.toggle_player_ready("player2")
+      GameServer.toggle_player_ready("player3")
+      game_state = GameServer.toggle_player_ready("player4")
+
+      # Game should be dealt now
+      assert game_state.phase == :dealt
+      assert map_size(game_state.hands) == 4
+
+      for {_player_id, hand} <- game_state.hands do
+        assert length(hand) == 13
+      end
+    end
+
+    test "resets to waiting phase when a player leaves after cards are dealt" do
+      # Add all players
+      GameServer.add_player_to_seat("player1", "Alice", :north)
+      GameServer.add_player_to_seat("player2", "Bob", :south)
+      GameServer.add_player_to_seat("player3", "Charlie", :east)
+      GameServer.add_player_to_seat("player4", "David", :west)
+
+      # Make all players ready
+      GameServer.toggle_player_ready("player1")
+      GameServer.toggle_player_ready("player2")
+      GameServer.toggle_player_ready("player3")
+      game_state = GameServer.toggle_player_ready("player4")
+
+      # Game should be dealt now
+      assert game_state.phase == :dealt
+
+      # Remove a player
+      updated_game_state = GameServer.remove_player("player1")
+
+      # Game should be reset to waiting
+      assert updated_game_state.phase == :waiting
+      assert updated_game_state.hands == %{}
+
+      # Players should still be in their seats (except the one who left)
+      assert updated_game_state.seats.north == nil
+      assert updated_game_state.seats.south != nil
+      assert updated_game_state.seats.east != nil
+      assert updated_game_state.seats.west != nil
+
+      # Players should not be ready
+      assert updated_game_state.seats.south.ready == false
+      assert updated_game_state.seats.east.ready == false
+      assert updated_game_state.seats.west.ready == false
+    end
+  end
+end
