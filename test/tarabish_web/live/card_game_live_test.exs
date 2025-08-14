@@ -3,17 +3,27 @@ defmodule TarabishWeb.CardGameLiveTest do
 
   import Phoenix.LiveViewTest
 
+  alias Tarabish.GameManager
   alias Tarabish.GameServer
 
   setup do
-    # Reset the game server to initial state before each test
-    GameServer.reset_game()
-    :ok
+    # Create a new game for each test
+    {:ok, game_id} = GameManager.create_game()
+    {:ok, game_id: game_id}
   end
 
   describe "mounting" do
-    test "mounts successfully and shows lobby view", %{conn: conn} do
-      {:ok, _view, html} = live(conn, "/game")
+    test "redirects from /game to create a new game" do
+      # This test verifies that accessing /game redirects to create a new game
+      # with a game ID in the path
+      assert {:error, {:live_redirect, %{to: redirected_path}}} = live(build_conn(), "/game")
+      assert String.starts_with?(redirected_path, "/game/game-")
+    end
+
+    test "mounts successfully and shows lobby view with game ID", %{conn: conn} do
+      # Create a game and navigate to it
+      {:ok, game_id} = GameManager.create_game()
+      {:ok, _view, html} = live(conn, "/game/#{game_id}")
 
       assert html =~ "Tarabish Card Game"
       assert html =~ "Join Game"
@@ -26,7 +36,8 @@ defmodule TarabishWeb.CardGameLiveTest do
 
   describe "seat selection" do
     test "allows selecting an available seat", %{conn: conn} do
-      {:ok, view, _html} = live(conn, "/game")
+      {:ok, game_id} = GameManager.create_game()
+      {:ok, view, _html} = live(conn, "/game/#{game_id}")
 
       # Select the north seat
       html = view |> element("button", "North Seat") |> render_click()
@@ -36,10 +47,12 @@ defmodule TarabishWeb.CardGameLiveTest do
     end
 
     test "does not change view when selecting an occupied seat", %{conn: conn} do
-      # Add a player to the north seat via GameServer
-      GameServer.add_player_to_seat("player1", "Alice", :north)
+      {:ok, game_id} = GameManager.create_game()
 
-      {:ok, view, _html} = live(conn, "/game")
+      # Add a player to the north seat via GameServer
+      GameServer.add_player_to_seat(game_id, "player1", "Alice", :north)
+
+      {:ok, view, _html} = live(conn, "/game/#{game_id}")
 
       # Try to select the north seat by clicking on the player's seat display
       # Since the seat is occupied, there won't be a button, but a div with player info
@@ -53,10 +66,8 @@ defmodule TarabishWeb.CardGameLiveTest do
 
   describe "joining game" do
     test "allows joining a seat with a name", %{conn: conn} do
-      # Reset game server to ensure no players
-      GameServer.reset_game()
-
-      {:ok, view, _html} = live(conn, "/game")
+      {:ok, game_id} = GameManager.create_game()
+      {:ok, view, _html} = live(conn, "/game/#{game_id}")
 
       # Select the north seat
       view |> element("button", "North Seat") |> render_click()
@@ -73,7 +84,8 @@ defmodule TarabishWeb.CardGameLiveTest do
 
   describe "player actions" do
     test "allows toggling ready status", %{conn: conn} do
-      {:ok, view, _html} = live(conn, "/game")
+      {:ok, game_id} = GameManager.create_game()
+      {:ok, view, _html} = live(conn, "/game/#{game_id}")
 
       # Join the game as north player
       view |> element("button", "North Seat") |> render_click()
@@ -91,7 +103,8 @@ defmodule TarabishWeb.CardGameLiveTest do
     end
 
     test "allows leaving the game", %{conn: conn} do
-      {:ok, view, _html} = live(conn, "/game")
+      {:ok, game_id} = GameManager.create_game()
+      {:ok, view, _html} = live(conn, "/game/#{game_id}")
 
       # Join the game as north player
       view |> element("button", "North Seat") |> render_click()
@@ -109,7 +122,8 @@ defmodule TarabishWeb.CardGameLiveTest do
 
   describe "game flow" do
     test "deals cards when all players are ready", %{conn: conn} do
-      {:ok, view, _html} = live(conn, "/game")
+      {:ok, game_id} = GameManager.create_game()
+      {:ok, view, _html} = live(conn, "/game/#{game_id}")
 
       # Join all players
       view |> element("button", "North Seat") |> render_click()
@@ -117,19 +131,19 @@ defmodule TarabishWeb.CardGameLiveTest do
 
       # Open a new connection for the next player
       conn2 = Phoenix.ConnTest.build_conn()
-      {:ok, view2, _html2} = live(conn2, "/game")
+      {:ok, view2, _html2} = live(conn2, "/game/#{game_id}")
       view2 |> element("button", "South Seat") |> render_click()
       view2 |> form("form", %{name: "Bob", seat: "south"}) |> render_submit()
 
       # Open a new connection for the next player
       conn3 = Phoenix.ConnTest.build_conn()
-      {:ok, view3, _html3} = live(conn3, "/game")
+      {:ok, view3, _html3} = live(conn3, "/game/#{game_id}")
       view3 |> element("button", "East Seat") |> render_click()
       view3 |> form("form", %{name: "Charlie", seat: "east"}) |> render_submit()
 
       # Open a new connection for the next player
       conn4 = Phoenix.ConnTest.build_conn()
-      {:ok, view4, _html4} = live(conn4, "/game")
+      {:ok, view4, _html4} = live(conn4, "/game/#{game_id}")
       view4 |> element("button", "West Seat") |> render_click()
       view4 |> form("form", %{name: "David", seat: "west"}) |> render_submit()
 

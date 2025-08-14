@@ -1,17 +1,18 @@
 defmodule Tarabish.GameServerTest do
   use ExUnit.Case, async: false
 
+  alias Tarabish.GameManager
   alias Tarabish.GameServer
 
   setup do
-    # Reset the game server to initial state before each test
-    GameServer.reset_game()
-    :ok
+    # Create a new game for each test
+    {:ok, game_id} = GameManager.create_game()
+    {:ok, game_id: game_id}
   end
 
   describe "game server" do
-    test "starts with initial game state" do
-      game_state = GameServer.get_game_state()
+    test "starts with initial game state", %{game_id: game_id} do
+      game_state = GameServer.get_game_state(game_id)
 
       assert game_state.phase == :waiting
       assert game_state.seats.north == nil
@@ -20,11 +21,11 @@ defmodule Tarabish.GameServerTest do
       assert game_state.seats.west == nil
     end
 
-    test "can add a player to a seat" do
+    test "can add a player to a seat", %{game_id: game_id} do
       player_id = "player1"
       player_name = "Alice"
 
-      game_state = GameServer.add_player_to_seat(player_id, player_name, :north)
+      game_state = GameServer.add_player_to_seat(game_id, player_id, player_name, :north)
       north_player = game_state.seats.north
 
       assert north_player != nil
@@ -33,48 +34,48 @@ defmodule Tarabish.GameServerTest do
       assert north_player.seat == :north
     end
 
-    test "can remove a player" do
+    test "can remove a player", %{game_id: game_id} do
       player_id = "player1"
       player_name = "Alice"
 
       # Add player
-      GameServer.add_player_to_seat(player_id, player_name, :north)
-      game_state = GameServer.get_game_state()
+      GameServer.add_player_to_seat(game_id, player_id, player_name, :north)
+      game_state = GameServer.get_game_state(game_id)
       assert game_state.seats.north != nil
 
       # Remove player
-      updated_game_state = GameServer.remove_player(player_id)
+      updated_game_state = GameServer.remove_player(game_id, player_id)
       assert updated_game_state.seats.north == nil
     end
 
-    test "can toggle player ready status" do
+    test "can toggle player ready status", %{game_id: game_id} do
       player_id = "player1"
       player_name = "Alice"
 
       # Add player
-      GameServer.add_player_to_seat(player_id, player_name, :north)
+      GameServer.add_player_to_seat(game_id, player_id, player_name, :north)
 
       # Toggle ready status
-      game_state = GameServer.toggle_player_ready(player_id)
+      game_state = GameServer.toggle_player_ready(game_id, player_id)
       assert game_state.seats.north.ready == true
 
       # Toggle again
-      game_state = GameServer.toggle_player_ready(player_id)
+      game_state = GameServer.toggle_player_ready(game_id, player_id)
       assert game_state.seats.north.ready == false
     end
 
-    test "deals cards when all players are ready" do
+    test "deals cards when all players are ready", %{game_id: game_id} do
       # Add all players
-      GameServer.add_player_to_seat("player1", "Alice", :north)
-      GameServer.add_player_to_seat("player2", "Bob", :south)
-      GameServer.add_player_to_seat("player3", "Charlie", :east)
-      GameServer.add_player_to_seat("player4", "David", :west)
+      GameServer.add_player_to_seat(game_id, "player1", "Alice", :north)
+      GameServer.add_player_to_seat(game_id, "player2", "Bob", :south)
+      GameServer.add_player_to_seat(game_id, "player3", "Charlie", :east)
+      GameServer.add_player_to_seat(game_id, "player4", "David", :west)
 
       # Make all players ready
-      GameServer.toggle_player_ready("player1")
-      GameServer.toggle_player_ready("player2")
-      GameServer.toggle_player_ready("player3")
-      game_state = GameServer.toggle_player_ready("player4")
+      GameServer.toggle_player_ready(game_id, "player1")
+      GameServer.toggle_player_ready(game_id, "player2")
+      GameServer.toggle_player_ready(game_id, "player3")
+      game_state = GameServer.toggle_player_ready(game_id, "player4")
 
       # Game should be dealt now
       assert game_state.phase == :dealt
@@ -85,24 +86,24 @@ defmodule Tarabish.GameServerTest do
       end
     end
 
-    test "resets to waiting phase when a player leaves after cards are dealt" do
+    test "resets to waiting phase when a player leaves after cards are dealt", %{game_id: game_id} do
       # Add all players
-      GameServer.add_player_to_seat("player1", "Alice", :north)
-      GameServer.add_player_to_seat("player2", "Bob", :south)
-      GameServer.add_player_to_seat("player3", "Charlie", :east)
-      GameServer.add_player_to_seat("player4", "David", :west)
+      GameServer.add_player_to_seat(game_id, "player1", "Alice", :north)
+      GameServer.add_player_to_seat(game_id, "player2", "Bob", :south)
+      GameServer.add_player_to_seat(game_id, "player3", "Charlie", :east)
+      GameServer.add_player_to_seat(game_id, "player4", "David", :west)
 
       # Make all players ready
-      GameServer.toggle_player_ready("player1")
-      GameServer.toggle_player_ready("player2")
-      GameServer.toggle_player_ready("player3")
-      game_state = GameServer.toggle_player_ready("player4")
+      GameServer.toggle_player_ready(game_id, "player1")
+      GameServer.toggle_player_ready(game_id, "player2")
+      GameServer.toggle_player_ready(game_id, "player3")
+      game_state = GameServer.toggle_player_ready(game_id, "player4")
 
       # Game should be dealt now
       assert game_state.phase == :dealt
 
       # Remove a player
-      updated_game_state = GameServer.remove_player("player1")
+      updated_game_state = GameServer.remove_player(game_id, "player1")
 
       # Game should be reset to waiting
       assert updated_game_state.phase == :waiting

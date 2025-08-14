@@ -5,35 +5,37 @@ defmodule Tarabish.GameServer do
 
   # Client API
 
-  def start_link(_opts) do
-    GenServer.start_link(__MODULE__, %{}, name: __MODULE__)
+  def start_link(opts) do
+    game_id = Keyword.fetch!(opts, :game_id)
+    GenServer.start_link(__MODULE__, opts, name: via_tuple(game_id))
   end
 
-  def get_game_state() do
-    GenServer.call(__MODULE__, :get_game_state)
+  def get_game_state(game_id) do
+    GenServer.call(via_tuple(game_id), :get_game_state)
   end
 
-  def add_player_to_seat(player_id, player_name, seat) do
-    GenServer.call(__MODULE__, {:add_player_to_seat, player_id, player_name, seat})
+  def add_player_to_seat(game_id, player_id, player_name, seat) do
+    GenServer.call(via_tuple(game_id), {:add_player_to_seat, player_id, player_name, seat})
   end
 
-  def remove_player(player_id) do
-    GenServer.call(__MODULE__, {:remove_player, player_id})
+  def remove_player(game_id, player_id) do
+    GenServer.call(via_tuple(game_id), {:remove_player, player_id})
   end
 
-  def toggle_player_ready(player_id) do
-    GenServer.call(__MODULE__, {:toggle_player_ready, player_id})
+  def toggle_player_ready(game_id, player_id) do
+    GenServer.call(via_tuple(game_id), {:toggle_player_ready, player_id})
   end
 
-  def reset_game() do
-    GenServer.call(__MODULE__, :reset_game)
+  def reset_game(game_id) do
+    GenServer.call(via_tuple(game_id), :reset_game)
   end
 
   # Server Callbacks
 
   @impl true
-  def init(_state) do
-    {:ok, %{game_state: CardGame.init_game()}}
+  def init(opts) do
+    game_id = Keyword.fetch!(opts, :game_id)
+    {:ok, %{game_id: game_id, game_state: CardGame.init_game()}}
   end
 
   @impl true
@@ -84,5 +86,11 @@ defmodule Tarabish.GameServer do
   def handle_call(:reset_game, _from, _state) do
     new_game_state = CardGame.init_game()
     {:reply, new_game_state, %{game_state: new_game_state}}
+  end
+
+  # Private functions
+
+  defp via_tuple(game_id) do
+    {:via, Registry, {Tarabish.GameRegistry, game_id}}
   end
 end

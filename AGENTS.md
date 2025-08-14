@@ -4,6 +4,26 @@ This is a web application written using the Phoenix web framework.
 
 - Use `mix precommit` alias when you are done with all changes and fix any pending issues
 - Use the already included and available `:req` (`Req`) library for HTTP requests, **avoid** `:httpoison`, `:tesla`, and `:httpc`. Req is included by default and is the preferred HTTP client for Phoenix apps
+
+### Multi-game support
+
+This application supports multiple concurrent games, each with a unique ID and URL path like `/game/#{game_id}`. The implementation uses:
+
+- `GameManager` module to create and manage multiple game instances
+- `GameServer` processes supervised by `DynamicSupervisor` with unique names registered in the `GameRegistry`
+- Each game runs in its own isolated process
+- LiveView routes updated to support both creating new games (`/game`) and accessing existing ones (`/game/:game_id`)
+
+### Useful development commands
+
+There are a number of `justfile` targets that are useful for development:
+
+- `just format` - Format the codebase using Elixir's formatter
+- `just lint` - Run code quality checks and linting
+- `just test` - Run the test suite
+- `just build` - Compile the application
+- `just setup` - Set up the development environment including dependencies, database, and migrations
+
 ### Phoenix v1.8 guidelines
 
 - **Always** begin your LiveView templates with `<Layouts.app flash={@flash} ...>` which wraps all inner content
