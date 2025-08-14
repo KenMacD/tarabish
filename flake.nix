@@ -40,6 +40,10 @@
               pkgs-beam.elixir
 
               nodejs_20
+
+              # sh: line 1: watchman: command not found
+              # https://github.com/parcel-bundler/watcher/pull/198
+              watchman # 
             ]
             ++
             # Linux only
