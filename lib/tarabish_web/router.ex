@@ -19,7 +19,6 @@ defmodule TarabishWeb.Router do
 
     get "/", PageController, :home
     live "/games", GameLobbyLive
-    live "/game", CardGameLive, :create
     live "/game/:game_id", CardGameLive
   end
 

@@ -16,6 +16,7 @@ defmodule Tarabish.Application do
       {Phoenix.PubSub, name: Tarabish.PubSub},
       {Registry, keys: :unique, name: Tarabish.GameRegistry},
       {DynamicSupervisor, strategy: :one_for_one, name: Tarabish.GameSupervisor},
+      {Tarabish.GameCreator, []},
       # Start a worker by calling: Tarabish.Worker.start_link(arg)
       # {Tarabish.Worker, arg},
       # Start to serve requests, typically the last entry

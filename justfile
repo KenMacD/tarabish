@@ -1,4 +1,7 @@
 
+run:
+	mix phx.server
+
 build:
 	mix compile
 

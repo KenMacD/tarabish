@@ -9,6 +9,21 @@ defmodule Tarabish.GameManager do
   @type game_id :: String.t()
 
   @doc """
+  Creates a new game session with a specific game ID.
+  Returns the game ID for players to join.
+  """
+  @spec create_game_with_id(game_id()) :: {:ok, game_id()} | {:error, any()}
+  def create_game_with_id(game_id) do
+    case DynamicSupervisor.start_child(Tarabish.GameSupervisor, {GameServer, game_id: game_id}) do
+      {:ok, _pid} ->
+        {:ok, game_id}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  @doc """
   Creates a new game session with a unique game ID.
   Returns the game ID for players to join.
   """

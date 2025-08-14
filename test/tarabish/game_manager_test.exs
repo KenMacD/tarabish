@@ -3,6 +3,18 @@ defmodule Tarabish.GameManagerTest do
 
   alias Tarabish.GameManager
 
+  setup do
+    # Clean up any existing games that might conflict with our tests
+    # This is needed because the GameCreator creates games at startup
+    active_games = GameManager.list_active_games()
+
+    Enum.each(active_games, fn game ->
+      GameManager.stop_game(game.id)
+    end)
+
+    :ok
+  end
+
   describe "game manager" do
     test "can create and manage games" do
       # Create a game

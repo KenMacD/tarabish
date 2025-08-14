@@ -7,19 +7,20 @@ defmodule TarabishWeb.CardGameLiveTest do
   alias Tarabish.GameServer
 
   setup do
+    # Clean up any existing games that might conflict with our tests
+    # This is needed because the GameCreator creates games at startup
+    active_games = GameManager.list_active_games()
+
+    Enum.each(active_games, fn game ->
+      GameManager.stop_game(game.id)
+    end)
+
     # Create a new game for each test
     {:ok, game_id} = GameManager.create_game()
     {:ok, game_id: game_id}
   end
 
   describe "mounting" do
-    test "redirects from /game to create a new game" do
-      # This test verifies that accessing /game redirects to create a new game
-      # with a game ID in the path
-      assert {:error, {:live_redirect, %{to: redirected_path}}} = live(build_conn(), "/game")
-      assert String.starts_with?(redirected_path, "/game/game-")
-    end
-
     test "mounts successfully and shows lobby view with game ID", %{conn: conn, game_id: game_id} do
       {:ok, _view, html} = live(conn, "/game/#{game_id}")
 

@@ -4,7 +4,7 @@ defmodule TarabishWeb.GameLobbyLive do
   alias Tarabish.GameManager
 
   def mount(_params, _session, socket) do
-    games = GameManager.list_active_games()
+    games = GameManager.list_active_games() |> Enum.sort_by(&extract_game_number/1)
 
     if connected?(socket) do
       TarabishWeb.Endpoint.subscribe("game_lobby")
@@ -23,17 +23,12 @@ defmodule TarabishWeb.GameLobbyLive do
       <h1 class="text-3xl font-bold text-center mb-8">Game Lobby</h1>
 
       <div class="bg-base-200 rounded-box p-6 mb-8">
-        <div class="flex justify-between items-center mb-6">
-          <h2 class="text-2xl font-semibold">Active Games</h2>
-          <button phx-click="create_game" class="btn btn-primary">
-            Create New Game
-          </button>
-        </div>
+        <h2 class="text-2xl font-semibold mb-6">Active Games</h2>
 
         <%= if Enum.empty?(@games) do %>
           <div class="text-center py-8">
             <p class="text-lg mb-4">No active games found</p>
-            <p class="text-base-content/70">Create a new game to get started!</p>
+            <p class="text-base-content/70">Please wait for games to be created.</p>
           </div>
         <% else %>
           <div class="overflow-x-auto">
@@ -78,36 +73,28 @@ defmodule TarabishWeb.GameLobbyLive do
     """
   end
 
-  def handle_event("create_game", _params, socket) do
-    case GameManager.create_game() do
-      {:ok, game_id} ->
-        # Broadcast to update other lobby users
-        TarabishWeb.Endpoint.broadcast("game_lobby", "game_created", %{game_id: game_id})
-
-        # Redirect to the new game
-        {:noreply, push_navigate(socket, to: "/game/#{game_id}")}
-
-      {:error, _reason} ->
-        {:noreply, put_flash(socket, :error, "Failed to create game")}
-    end
-  end
-
-  # Handle broadcast messages
   def handle_info(%{topic: "game_lobby", payload: %{game_id: _game_id}}, socket) do
     # A new game was created, refresh the list
-    games = GameManager.list_active_games()
+    games = GameManager.list_active_games() |> Enum.sort_by(&extract_game_number/1)
     {:noreply, assign(socket, games: games)}
   end
 
   def handle_info(%{topic: "game:" <> _game_id, payload: %{game_state: _game_state}}, socket) do
     # A game was updated, refresh the list
-    games = GameManager.list_active_games()
+    games = GameManager.list_active_games() |> Enum.sort_by(&extract_game_number/1)
     {:noreply, assign(socket, games: games)}
   end
 
   def handle_info({:EXIT, _pid, :normal}, socket) do
     # A game process was terminated, refresh the list
-    games = GameManager.list_active_games()
+    games = GameManager.list_active_games() |> Enum.sort_by(&extract_game_number/1)
     {:noreply, assign(socket, games: games)}
+  end
+
+  defp extract_game_number(game) do
+    case Regex.run(~r/game-(\d+)/, game.id) do
+      [_, number] -> String.to_integer(number)
+      _ -> 0
+    end
   end
 end
