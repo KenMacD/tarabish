@@ -13,7 +13,8 @@ defmodule Tarabish.CardGameTest do
       assert game_state.seats.east == nil
       assert game_state.seats.west == nil
       assert game_state.hands == %{}
-      assert length(game_state.deck) == 52
+      # Tarabish uses a 36-card deck (6 through Ace of each suit)
+      assert length(game_state.deck) == 36
     end
   end
 
@@ -161,7 +162,7 @@ defmodule Tarabish.CardGameTest do
   end
 
   describe "deal_cards/1" do
-    test "deals 13 cards to each player when all seats are occupied" do
+    test "deals 6 cards to each player when all seats are occupied" do
       game_state = CardGame.init_game()
 
       # Add all players
@@ -175,9 +176,14 @@ defmodule Tarabish.CardGameTest do
 
       assert updated_game_state.phase == :dealt
       assert map_size(updated_game_state.hands) == 4
+      # In Tarabish, 12 cards remain as the kitty
+      assert length(updated_game_state.kitty) == 12
+      # The deck should be empty after dealing
+      assert length(updated_game_state.deck) == 0
 
       for {_player_id, hand} <- updated_game_state.hands do
-        assert length(hand) == 13
+        # In Tarabish, each player gets 6 cards initially
+        assert length(hand) == 6
       end
     end
   end
@@ -201,12 +207,14 @@ defmodule Tarabish.CardGameTest do
       game_state = CardGame.deal_cards(game_state)
       assert game_state.phase == :dealt
       assert map_size(game_state.hands) == 4
+      assert game_state.kitty != nil
 
       # Reset to waiting
       updated_game_state = CardGame.reset_to_waiting(game_state)
 
       assert updated_game_state.phase == :waiting
       assert updated_game_state.hands == %{}
+      assert updated_game_state.kitty == nil
 
       # Players should still be in their seats
       assert updated_game_state.seats.north != nil

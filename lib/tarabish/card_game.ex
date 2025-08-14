@@ -7,6 +7,7 @@ defmodule Tarabish.CardGame do
     :phase,
     :seats,
     :deck,
+    :kitty,
     :hands,
     :observers
   ]
@@ -41,6 +42,7 @@ defmodule Tarabish.CardGame do
           phase: :waiting | :dealt,
           seats: map(),
           deck: list(Card.t()),
+          kitty: list(Card.t()) | nil,
           hands: map(),
           observers: map()
         }
@@ -59,18 +61,20 @@ defmodule Tarabish.CardGame do
         west: nil
       },
       deck: create_deck(),
+      kitty: nil,
       hands: %{},
       observers: %{}
     }
   end
 
   @doc """
-  Create a standard 52-card deck.
+  Create a Tarabish deck (36 cards with 6 through Ace of each suit).
   """
   @spec create_deck() :: list(Card.t())
   def create_deck() do
     suits = [:hearts, :diamonds, :clubs, :spades]
-    ranks = [:ace, 2, 3, 4, 5, 6, 7, 8, 9, 10, :jack, :queen, :king]
+    # Tarabish uses cards 6 through Ace only
+    ranks = [6, 7, 8, 9, 10, :jack, :queen, :king, :ace]
 
     for suit <- suits, rank <- ranks do
       %Card{suit: suit, rank: rank}
@@ -217,15 +221,17 @@ defmodule Tarabish.CardGame do
     # Shuffle the deck
     shuffled_deck = Enum.shuffle(game_state.deck)
 
-    # Deal 13 cards to each player
-    {hands, _remaining_deck} =
+    # Deal 6 cards to each player
+    {hands, remaining_deck} =
       Enum.reduce(players, {%{}, shuffled_deck}, fn player, {acc_hands, deck} ->
-        {player_cards, remaining_deck} = Enum.split(deck, 13)
+        {player_cards, remaining_deck} = Enum.split(deck, 6)
         {Map.put(acc_hands, player.id, player_cards), remaining_deck}
       end)
 
-    # Update game state
-    %{game_state | phase: :dealt, hands: hands}
+    # In Tarabish, the remaining 12 cards form the "kitty"
+    # Store the kitty in the game state for later use
+    # Update game state - clear the deck and store the kitty
+    %{game_state | phase: :dealt, hands: hands, deck: [], kitty: remaining_deck}
   end
 
   @doc """
@@ -238,6 +244,7 @@ defmodule Tarabish.CardGame do
       game_state
       | phase: :waiting,
         hands: %{},
+        kitty: nil,
         seats:
           Enum.into(game_state.seats, %{}, fn {seat, player} ->
             if player do
@@ -247,5 +254,13 @@ defmodule Tarabish.CardGame do
             end
           end)
     }
+  end
+
+  @doc """
+  Get the kitty (12 hidden cards) from the game state.
+  """
+  @spec get_kitty(t()) :: list(Card.t()) | nil
+  def get_kitty(game_state) do
+    game_state.kitty
   end
 end
