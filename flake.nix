@@ -66,8 +66,6 @@
             mkdir -p .nix-mix .nix-hex
             export MIX_HOME=$PWD/.nix-mix
             export HEX_HOME=$PWD/.nix-hex
-
-            export MIX_ENV=dev
           '';
         };
       }
