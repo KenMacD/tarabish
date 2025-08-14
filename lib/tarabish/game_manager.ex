@@ -64,6 +64,7 @@ defmodule Tarabish.GameManager do
 
             game_state ->
               players = CardGame.players(game_state)
+
               %{
                 id: game_id,
                 player_count: length(players),

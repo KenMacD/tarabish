@@ -67,15 +67,7 @@ defmodule Tarabish.GameServer do
         updated_game_state
       end
 
-    # Check if the game is now empty and should be stopped
-    should_stop = CardGame.players(updated_game_state) == []
-
-    if should_stop do
-      # Stop the game server after responding to the current call
-      {:stop, :normal, updated_game_state, %{state | game_state: updated_game_state}}
-    else
-      {:reply, updated_game_state, %{state | game_state: updated_game_state}}
-    end
+    {:reply, updated_game_state, %{state | game_state: updated_game_state}}
   end
 
   @impl true

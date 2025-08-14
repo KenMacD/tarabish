@@ -7,9 +7,9 @@ defmodule TarabishWeb.CardGameLiveTest do
   alias Tarabish.GameServer
 
   setup do
-    # Start the application to ensure the supervisor and registry are available
-    Application.ensure_all_started(:tarabish)
-    :ok
+    # Create a new game for each test
+    {:ok, game_id} = GameManager.create_game()
+    {:ok, game_id: game_id}
   end
 
   describe "mounting" do
@@ -20,9 +20,7 @@ defmodule TarabishWeb.CardGameLiveTest do
       assert String.starts_with?(redirected_path, "/game/game-")
     end
 
-    test "mounts successfully and shows lobby view with game ID", %{conn: conn} do
-      # Create a game and navigate to it
-      {:ok, game_id} = GameManager.create_game()
+    test "mounts successfully and shows lobby view with game ID", %{conn: conn, game_id: game_id} do
       {:ok, _view, html} = live(conn, "/game/#{game_id}")
 
       assert html =~ "Tarabish Card Game"
@@ -35,8 +33,7 @@ defmodule TarabishWeb.CardGameLiveTest do
   end
 
   describe "seat selection" do
-    test "allows selecting an available seat", %{conn: conn} do
-      {:ok, game_id} = GameManager.create_game()
+    test "allows selecting an available seat", %{conn: conn, game_id: game_id} do
       {:ok, view, _html} = live(conn, "/game/#{game_id}")
 
       # Select the north seat
@@ -46,9 +43,7 @@ defmodule TarabishWeb.CardGameLiveTest do
       assert html =~ "Sit at"
     end
 
-    test "does not change view when selecting an occupied seat", %{conn: conn} do
-      {:ok, game_id} = GameManager.create_game()
-
+    test "does not change view when selecting an occupied seat", %{conn: conn, game_id: game_id} do
       # Add a player to the north seat via GameServer
       GameServer.add_player_to_seat(game_id, "player1", "Alice", :north)
 
@@ -65,8 +60,7 @@ defmodule TarabishWeb.CardGameLiveTest do
   end
 
   describe "joining game" do
-    test "allows joining a seat with a name", %{conn: conn} do
-      {:ok, game_id} = GameManager.create_game()
+    test "allows joining a seat with a name", %{conn: conn, game_id: game_id} do
       {:ok, view, _html} = live(conn, "/game/#{game_id}")
 
       # Select the north seat
@@ -83,8 +77,7 @@ defmodule TarabishWeb.CardGameLiveTest do
   end
 
   describe "player actions" do
-    test "allows toggling ready status", %{conn: conn} do
-      {:ok, game_id} = GameManager.create_game()
+    test "allows toggling ready status", %{conn: conn, game_id: game_id} do
       {:ok, view, _html} = live(conn, "/game/#{game_id}")
 
       # Join the game as north player
@@ -102,8 +95,7 @@ defmodule TarabishWeb.CardGameLiveTest do
       assert html =~ "Ready"
     end
 
-    test "allows leaving the game", %{conn: conn} do
-      {:ok, game_id} = GameManager.create_game()
+    test "allows leaving the game", %{conn: conn, game_id: game_id} do
       {:ok, view, _html} = live(conn, "/game/#{game_id}")
 
       # Join the game as north player
@@ -121,8 +113,7 @@ defmodule TarabishWeb.CardGameLiveTest do
   end
 
   describe "game flow" do
-    test "deals cards when all players are ready", %{conn: conn} do
-      {:ok, game_id} = GameManager.create_game()
+    test "deals cards when all players are ready", %{conn: conn, game_id: game_id} do
       {:ok, view, _html} = live(conn, "/game/#{game_id}")
 
       # Join all players
@@ -167,23 +158,6 @@ defmodule TarabishWeb.CardGameLiveTest do
       assert html =~ "Game in progress"
       # Should show cards (we can't easily check the exact cards in this test)
       assert html =~ "Your Hand"
-    end
-
-    test "redirects to new game when current game is stopped", %{conn: conn} do
-      # Create a game and navigate to it
-      {:ok, game_id} = GameManager.create_game()
-      {:ok, view, _html} = live(conn, "/game/#{game_id}")
-
-      # Join the game as north player
-      view |> element("button", "North Seat") |> render_click()
-      view |> form("form", %{name: "Alice", seat: "north"}) |> render_submit()
-
-      # Remove the player, which should stop the game
-      html = view |> element("button", "Leave Game") |> render_click()
-
-      # We should be redirected to the game creation page
-      assert html =~ "Tarabish Card Game"
-      assert html =~ "Join Game"
     end
   end
 end

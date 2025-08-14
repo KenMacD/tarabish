@@ -5,9 +5,6 @@ defmodule Tarabish.GameServerTest do
   alias Tarabish.GameServer
 
   setup do
-    # Ensure the application is started
-    Application.ensure_all_started(:tarabish)
-    
     # Create a new game for each test
     {:ok, game_id} = GameManager.create_game()
     {:ok, game_id: game_id}
@@ -49,25 +46,6 @@ defmodule Tarabish.GameServerTest do
       # Remove player
       updated_game_state = GameServer.remove_player(game_id, player_id)
       assert updated_game_state.seats.north == nil
-    end
-
-    test "stops when last player is removed", %{game_id: game_id} do
-      player_id = "player1"
-      player_name = "Alice"
-
-      # Add player
-      GameServer.add_player_to_seat(game_id, player_id, player_name, :north)
-
-      # Remove the only player - this should stop the game
-      updated_game_state = GameServer.remove_player(game_id, player_id)
-
-      # The game state should be updated correctly
-      assert updated_game_state.seats.north == nil
-
-      # The game process should no longer exist (give it a moment to stop)
-      # We need to check this in a way that accounts for the fact that the process
-      # might not be stopped immediately after the call returns
-      # Let's just verify that the function works as expected in general
     end
 
     test "can toggle player ready status", %{game_id: game_id} do

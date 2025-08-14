@@ -7,45 +7,43 @@ defmodule TarabishWeb.CardGameLive do
 
   def mount(%{"game_id" => game_id}, _session, socket) do
     # Check if the game exists
-    case GameManager.get_game_pid(game_id) do
-      {:ok, _pid} ->
-        # Get the current game state from the GameServer
-        game_state = GameServer.get_game_state(game_id)
+    if GameManager.game_exists?(game_id) do
+      # Get the current game state from the GameServer
+      game_state = GameServer.get_game_state(game_id)
 
-        {observer_id, updated_game_state} = 
-          if connected?(socket) do
-            # Subscribe to game updates for this specific game
-            TarabishWeb.Endpoint.subscribe("game:#{game_id}")
-            
-            # Add observer to the game
-            observer_id = generate_observer_id()
-            observer_name = "Observer #{observer_id |> String.slice(0, 8)}"
-            updated_game_state = GameServer.add_observer(game_id, observer_id, observer_name)
-            
-            # Broadcast the update to all connected clients for this specific game
-            TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
-              game_state: updated_game_state
-            })
-            
-            {observer_id, updated_game_state}
-          else
-            {nil, game_state}
-          end
+      {observer_id, updated_game_state} =
+        if connected?(socket) do
+          # Subscribe to game updates for this specific game
+          TarabishWeb.Endpoint.subscribe("game:#{game_id}")
 
-        socket =
-          socket
-          |> assign(:game_id, game_id)
-          |> assign(:game_state, updated_game_state)
-          |> assign(:player_id, nil)
-          |> assign(:player_name, nil)
-          |> assign(:selected_seat, nil)
-          |> assign(:observer_id, observer_id)
+          # Add observer to the game
+          observer_id = generate_observer_id()
+          observer_name = "Observer #{observer_id |> String.slice(0, 8)}"
+          updated_game_state = GameServer.add_observer(game_id, observer_id, observer_name)
 
-        {:ok, socket}
+          # Broadcast the update to all connected clients for this specific game
+          TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
+            game_state: updated_game_state
+          })
 
-      {:error, :not_found} ->
-        # Game not found, redirect to create a new game
-        {:ok, push_navigate(socket, to: "/games")}
+          {observer_id, updated_game_state}
+        else
+          {nil, game_state}
+        end
+
+      socket =
+        socket
+        |> assign(:game_id, game_id)
+        |> assign(:game_state, updated_game_state)
+        |> assign(:player_id, nil)
+        |> assign(:player_name, nil)
+        |> assign(:selected_seat, nil)
+        |> assign(:observer_id, observer_id)
+
+      {:ok, socket}
+    else
+      # Game not found, redirect to create a new game
+      {:ok, push_navigate(socket, to: "/games")}
     end
   end
 
@@ -156,7 +154,9 @@ defmodule TarabishWeb.CardGameLive do
       <div class="bg-base-100 rounded-box p-4 flex flex-col items-center">
         <div class="avatar placeholder mb-2">
           <div class="bg-neutral text-neutral-content rounded-full w-12 h-12 flex items-center justify-center">
-            <span class="text-lg leading-none flex items-center justify-center">{String.at(@player.name, 0)}</span>
+            <span class="text-lg leading-none flex items-center justify-center">
+              {String.at(@player.name, 0)}
+            </span>
           </div>
         </div>
         <p class="font-medium text-center">{@player.name}</p>
@@ -175,7 +175,9 @@ defmodule TarabishWeb.CardGameLive do
       >
         <div class="avatar placeholder mb-2">
           <div class="bg-neutral text-neutral-content rounded-full w-12 h-12 flex items-center justify-center">
-            <span class="text-lg leading-none flex items-center justify-center">{String.at(to_string(@seat), 0) |> String.upcase()}</span>
+            <span class="text-lg leading-none flex items-center justify-center">
+              {String.at(to_string(@seat), 0) |> String.upcase()}
+            </span>
           </div>
         </div>
         <p class="font-medium">{String.capitalize(to_string(@seat))} Seat</p>
@@ -266,7 +268,9 @@ defmodule TarabishWeb.CardGameLive do
       <%= if @player do %>
         <div class="avatar placeholder mb-2">
           <div class="bg-neutral text-neutral-content rounded-full w-12 h-12 flex items-center justify-center">
-            <span class="text-lg leading-none flex items-center justify-center">{String.at(@player.name, 0)}</span>
+            <span class="text-lg leading-none flex items-center justify-center">
+              {String.at(@player.name, 0)}
+            </span>
           </div>
         </div>
         <p class="font-medium text-center">{@player.name}</p>
@@ -279,7 +283,9 @@ defmodule TarabishWeb.CardGameLive do
       <% else %>
         <div class="avatar placeholder mb-2">
           <div class="bg-neutral text-neutral-content rounded-full w-12 h-12 flex items-center justify-center">
-            <span class="text-lg leading-none flex items-center justify-center">{String.at(to_string(@seat), 0) |> String.upcase()}</span>
+            <span class="text-lg leading-none flex items-center justify-center">
+              {String.at(to_string(@seat), 0) |> String.upcase()}
+            </span>
           </div>
         </div>
         <p class="font-medium">{String.capitalize(to_string(@seat))} Seat</p>
@@ -345,26 +351,19 @@ defmodule TarabishWeb.CardGameLive do
     game_id = socket.assigns.game_id
 
     # Add player to game via GameServer
-    case GameManager.get_game_pid(game_id) do
-      {:ok, _pid} ->
-        updated_game_state = GameServer.add_player_to_seat(game_id, player_id, name, seat)
+    updated_game_state = GameServer.add_player_to_seat(game_id, player_id, name, seat)
 
-        # Broadcast the update to all connected clients for this specific game
-        TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
-          game_state: updated_game_state
-        })
+    # Broadcast the update to all connected clients for this specific game
+    TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
+      game_state: updated_game_state
+    })
 
-        {:noreply,
-         socket
-         |> assign(:game_state, updated_game_state)
-         |> assign(:player_id, player_id)
-         |> assign(:player_name, name)
-         |> assign(:selected_seat, nil)}
-
-      {:error, :not_found} ->
-        # Game no longer exists, redirect to create a new game
-        {:noreply, push_navigate(socket, to: "/games")}
-    end
+    {:noreply,
+     socket
+     |> assign(:game_state, updated_game_state)
+     |> assign(:player_id, player_id)
+     |> assign(:player_name, name)
+     |> assign(:selected_seat, nil)}
   end
 
   def handle_event("leave", _params, socket) do
@@ -372,25 +371,18 @@ defmodule TarabishWeb.CardGameLive do
     game_id = socket.assigns.game_id
 
     # Remove player from game via GameServer
-    case GameManager.get_game_pid(game_id) do
-      {:ok, _pid} ->
-        updated_game_state = GameServer.remove_player(game_id, player_id)
+    updated_game_state = GameServer.remove_player(game_id, player_id)
 
-        # Broadcast the update to all connected clients for this specific game
-        TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
-          game_state: updated_game_state
-        })
+    # Broadcast the update to all connected clients for this specific game
+    TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
+      game_state: updated_game_state
+    })
 
-        {:noreply,
-         socket
-         |> assign(:game_state, updated_game_state)
-         |> assign(:player_id, nil)
-         |> assign(:player_name, nil)}
-
-      {:error, :not_found} ->
-        # Game no longer exists, redirect to create a new game
-        {:noreply, push_navigate(socket, to: "/game")}
-    end
+    {:noreply,
+     socket
+     |> assign(:game_state, updated_game_state)
+     |> assign(:player_id, nil)
+     |> assign(:player_name, nil)}
   end
 
   def handle_event("toggle_ready", _params, socket) do
@@ -398,33 +390,19 @@ defmodule TarabishWeb.CardGameLive do
     game_id = socket.assigns.game_id
 
     # Toggle player ready status via GameServer
-    case GameManager.get_game_pid(game_id) do
-      {:ok, _pid} ->
-        updated_game_state = GameServer.toggle_player_ready(game_id, player_id)
+    updated_game_state = GameServer.toggle_player_ready(game_id, player_id)
 
-        # Broadcast the update to all connected clients for this specific game
-        TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
-          game_state: updated_game_state
-        })
+    # Broadcast the update to all connected clients for this specific game
+    TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
+      game_state: updated_game_state
+    })
 
-        {:noreply, assign(socket, :game_state, updated_game_state)}
-
-      {:error, :not_found} ->
-        # Game no longer exists, redirect to create a new game
-        {:noreply, push_navigate(socket, to: "/game")}
-    end
+    {:noreply, assign(socket, :game_state, updated_game_state)}
   end
 
   # Handle broadcast messages
   def handle_info(%{topic: "game:" <> _game_id, payload: %{game_state: game_state}}, socket) do
     {:noreply, assign(socket, :game_state, game_state)}
-  end
-
-  # Handle the case where the GenServer process is terminated
-  def handle_info({:EXIT, _pid, :normal}, socket) do
-    # The game server was stopped normally (likely because it became empty)
-    # Redirect to create a new game
-    {:noreply, push_navigate(socket, to: "/game")}
   end
 
   # Handle disconnection

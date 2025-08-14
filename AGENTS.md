@@ -12,7 +12,6 @@ This application now supports multiple concurrent games, each with a unique ID a
 - `GameManager` module to create and manage multiple game instances
 - `GameServer` processes supervised by `DynamicSupervisor` with unique names registered in the `GameRegistry`
 - Each game runs in its own isolated process
-- Games are automatically cleaned up when they have no players remaining
 - A game lobby at `/games` shows all active games and allows creating new ones
 - The home page (`/`) redirects to the game lobby
 

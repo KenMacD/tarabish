@@ -49,11 +49,11 @@ defmodule TarabishWeb.GameLobbyLive do
               <tbody>
                 <%= for game <- @games do %>
                   <tr>
-                    <td class="font-mono"><%= game.id %></td>
-                    <td><%= game.player_count %>/4 seated (<%= game.total_people %> total)</td>
+                    <td class="font-mono">{game.id}</td>
+                    <td>{game.player_count}/4 seated ({game.total_people} total)</td>
                     <td>
                       <div class={"badge #{if game.status == :waiting, do: "badge-info", else: "badge-success"}"}>
-                        <%= game.status %>
+                        {game.status}
                       </div>
                     </td>
                     <td>

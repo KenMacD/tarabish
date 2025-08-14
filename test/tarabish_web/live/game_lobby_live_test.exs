@@ -23,8 +23,8 @@ defmodule TarabishWeb.GameLobbyLiveTest do
       assert html =~ "Create New Game"
 
       # Click the create game button
-      assert {:error, {:live_redirect, %{to: redirected_path}}} = 
-        view |> element("button", "Create New Game") |> render_click()
+      assert {:error, {:live_redirect, %{to: redirected_path}}} =
+               view |> element("button", "Create New Game") |> render_click()
 
       # Should be redirected to a new game
       assert String.starts_with?(redirected_path, "/game/game-")
