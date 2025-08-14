@@ -34,12 +34,27 @@ defmodule Tarabish.GameServer do
     GenServer.call(via_tuple(game_id), {:remove_observer, observer_id})
   end
 
+  def monitor_player(game_id, player_id, pid) do
+    GenServer.call(via_tuple(game_id), {:monitor_player, player_id, pid})
+  end
+
+  def monitor_observer(game_id, observer_id, pid) do
+    GenServer.call(via_tuple(game_id), {:monitor_observer, observer_id, pid})
+  end
+
   # Server Callbacks
 
   @impl true
   def init(opts) do
     game_id = Keyword.fetch!(opts, :game_id)
-    {:ok, %{game_id: game_id, game_state: CardGame.init_game()}}
+
+    {:ok,
+     %{
+       game_id: game_id,
+       game_state: CardGame.init_game(),
+       monitored_players: %{},
+       monitored_observers: %{}
+     }}
   end
 
   @impl true
@@ -99,9 +114,83 @@ defmodule Tarabish.GameServer do
   end
 
   @impl true
+  def handle_call({:monitor_player, player_id, pid}, _from, state) do
+    # Monitor the player's LiveView process
+    ref = Process.monitor(pid)
+
+    # Store the monitor reference and player ID
+    monitored_players = Map.put(state.monitored_players, ref, player_id)
+
+    {:reply, :ok, %{state | monitored_players: monitored_players}}
+  end
+
+  @impl true
+  def handle_call({:monitor_observer, observer_id, pid}, _from, state) do
+    # Monitor the observer's LiveView process
+    ref = Process.monitor(pid)
+
+    # Store the monitor reference and observer ID
+    monitored_observers = Map.put(state.monitored_observers, ref, observer_id)
+
+    {:reply, :ok, %{state | monitored_observers: monitored_observers}}
+  end
+
+  @impl true
   def handle_call(:reset_game, _from, _state) do
     new_game_state = CardGame.init_game()
     {:reply, new_game_state, %{game_state: new_game_state}}
+  end
+
+  @impl true
+  def handle_info({:DOWN, ref, :process, _pid, _reason}, state) do
+    # Check if this is a monitored player
+    case Map.get(state.monitored_players, ref) do
+      nil ->
+        # Check if this is a monitored observer
+        case Map.get(state.monitored_observers, ref) do
+          nil ->
+            # Not a monitored player or observer, ignore
+            {:noreply, state}
+
+          observer_id ->
+            # Remove the observer from the game
+            updated_game_state = CardGame.remove_observer(state.game_state, observer_id)
+
+            # Remove the monitor reference
+            monitored_observers = Map.delete(state.monitored_observers, ref)
+
+            # Broadcast the update to all connected clients for this specific game
+            TarabishWeb.Endpoint.broadcast("game:#{state.game_id}", "game_state_updated", %{
+              game_state: updated_game_state
+            })
+
+            {:noreply,
+             %{state | game_state: updated_game_state, monitored_observers: monitored_observers}}
+        end
+
+      player_id ->
+        # Remove the player from the game
+        updated_game_state = CardGame.remove_player(state.game_state, player_id)
+
+        # Remove the monitor reference
+        monitored_players = Map.delete(state.monitored_players, ref)
+
+        # Reset the game phase if a player leaves after cards have been dealt
+        updated_game_state =
+          if updated_game_state.phase == :dealt do
+            CardGame.reset_to_waiting(updated_game_state)
+          else
+            updated_game_state
+          end
+
+        # Broadcast the update to all connected clients for this specific game
+        TarabishWeb.Endpoint.broadcast("game:#{state.game_id}", "game_state_updated", %{
+          game_state: updated_game_state
+        })
+
+        {:noreply,
+         %{state | game_state: updated_game_state, monitored_players: monitored_players}}
+    end
   end
 
   # Private functions

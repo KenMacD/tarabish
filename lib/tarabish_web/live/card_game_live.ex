@@ -21,6 +21,9 @@ defmodule TarabishWeb.CardGameLive do
           observer_name = "Observer #{observer_id |> String.slice(0, 8)}"
           updated_game_state = GameServer.add_observer(game_id, observer_id, observer_name)
 
+          # Monitor the observer in the GameServer
+          GameServer.monitor_observer(game_id, observer_id, self())
+
           # Broadcast the update to all connected clients for this specific game
           TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
             game_state: updated_game_state
@@ -353,6 +356,9 @@ defmodule TarabishWeb.CardGameLive do
     # Add player to game via GameServer
     updated_game_state = GameServer.add_player_to_seat(game_id, player_id, name, seat)
 
+    # Monitor the player in the GameServer
+    GameServer.monitor_player(game_id, player_id, self())
+
     # Broadcast the update to all connected clients for this specific game
     TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
       game_state: updated_game_state
@@ -403,53 +409,6 @@ defmodule TarabishWeb.CardGameLive do
   # Handle broadcast messages
   def handle_info(%{topic: "game:" <> _game_id, payload: %{game_state: game_state}}, socket) do
     {:noreply, assign(socket, :game_state, game_state)}
-  end
-
-  # Handle disconnection
-  def terminate(_reason, socket) do
-    # If the player was in the game, remove them
-    if socket.assigns.player_id do
-      player_id = socket.assigns.player_id
-      game_id = socket.assigns.game_id
-
-      # Remove player from game via GameServer
-      case GameManager.get_game_pid(game_id) do
-        {:ok, _pid} ->
-          updated_game_state = GameServer.remove_player(game_id, player_id)
-
-          # Broadcast the update to all connected clients for this specific game
-          TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
-            game_state: updated_game_state
-          })
-
-        {:error, :not_found} ->
-          # Game no longer exists, nothing to do
-          :ok
-      end
-    end
-
-    # If the user was an observer, remove them
-    if socket.assigns.observer_id do
-      observer_id = socket.assigns.observer_id
-      game_id = socket.assigns.game_id
-
-      # Remove observer from game via GameServer
-      case GameManager.get_game_pid(game_id) do
-        {:ok, _pid} ->
-          updated_game_state = GameServer.remove_observer(game_id, observer_id)
-
-          # Broadcast the update to all connected clients for this specific game
-          TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
-            game_state: updated_game_state
-          })
-
-        {:error, :not_found} ->
-          # Game no longer exists, nothing to do
-          :ok
-      end
-    end
-
-    :ok
   end
 
   defp generate_player_id() do

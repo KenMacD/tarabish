@@ -73,19 +73,24 @@ defmodule Tarabish.GameManager do
 
       game_ids ->
         Enum.map(game_ids, fn game_id ->
-          case GameServer.get_game_state(game_id) do
-            nil ->
-              nil
+          try do
+            case GameServer.get_game_state(game_id) do
+              nil ->
+                nil
 
-            game_state ->
-              players = CardGame.players(game_state)
+              game_state ->
+                players = CardGame.players(game_state)
 
-              %{
-                id: game_id,
-                player_count: length(players),
-                total_people: CardGame.total_people(game_state),
-                status: game_state.phase
-              }
+                %{
+                  id: game_id,
+                  player_count: length(players),
+                  total_people: CardGame.total_people(game_state),
+                  status: game_state.phase
+                }
+            end
+          rescue
+            # Handle the case where the process is not alive
+            _ -> nil
           end
         end)
         |> Enum.reject(&is_nil/1)
