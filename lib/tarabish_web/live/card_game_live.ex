@@ -7,27 +7,29 @@ defmodule TarabishWeb.CardGameLive do
 
   def mount(%{"game_id" => game_id}, _session, socket) do
     # Check if the game exists
-    if GameManager.game_exists?(game_id) do
-      # Get the current game state from the GameServer
-      game_state = GameServer.get_game_state(game_id)
+    case GameManager.get_game_pid(game_id) do
+      {:ok, _pid} ->
+        # Get the current game state from the GameServer
+        game_state = GameServer.get_game_state(game_id)
 
-      if connected?(socket) do
-        # Subscribe to game updates for this specific game
-        TarabishWeb.Endpoint.subscribe("game:#{game_id}")
-      end
+        if connected?(socket) do
+          # Subscribe to game updates for this specific game
+          TarabishWeb.Endpoint.subscribe("game:#{game_id}")
+        end
 
-      socket =
-        socket
-        |> assign(:game_id, game_id)
-        |> assign(:game_state, game_state)
-        |> assign(:player_id, nil)
-        |> assign(:player_name, nil)
-        |> assign(:selected_seat, nil)
+        socket =
+          socket
+          |> assign(:game_id, game_id)
+          |> assign(:game_state, game_state)
+          |> assign(:player_id, nil)
+          |> assign(:player_name, nil)
+          |> assign(:selected_seat, nil)
 
-      {:ok, socket}
-    else
-      # Game not found, redirect to create a new game
-      {:ok, push_navigate(socket, to: "/game")}
+        {:ok, socket}
+
+      {:error, :not_found} ->
+        # Game not found, redirect to create a new game
+        {:ok, push_navigate(socket, to: "/game")}
     end
   end
 
@@ -327,19 +329,26 @@ defmodule TarabishWeb.CardGameLive do
     game_id = socket.assigns.game_id
 
     # Add player to game via GameServer
-    updated_game_state = GameServer.add_player_to_seat(game_id, player_id, name, seat)
+    case GameManager.get_game_pid(game_id) do
+      {:ok, _pid} ->
+        updated_game_state = GameServer.add_player_to_seat(game_id, player_id, name, seat)
 
-    # Broadcast the update to all connected clients for this specific game
-    TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
-      game_state: updated_game_state
-    })
+        # Broadcast the update to all connected clients for this specific game
+        TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
+          game_state: updated_game_state
+        })
 
-    {:noreply,
-     socket
-     |> assign(:game_state, updated_game_state)
-     |> assign(:player_id, player_id)
-     |> assign(:player_name, name)
-     |> assign(:selected_seat, nil)}
+        {:noreply,
+         socket
+         |> assign(:game_state, updated_game_state)
+         |> assign(:player_id, player_id)
+         |> assign(:player_name, name)
+         |> assign(:selected_seat, nil)}
+
+      {:error, :not_found} ->
+        # Game no longer exists, redirect to create a new game
+        {:noreply, push_navigate(socket, to: "/game")}
+    end
   end
 
   def handle_event("leave", _params, socket) do
@@ -347,18 +356,25 @@ defmodule TarabishWeb.CardGameLive do
     game_id = socket.assigns.game_id
 
     # Remove player from game via GameServer
-    updated_game_state = GameServer.remove_player(game_id, player_id)
+    case GameManager.get_game_pid(game_id) do
+      {:ok, _pid} ->
+        updated_game_state = GameServer.remove_player(game_id, player_id)
 
-    # Broadcast the update to all connected clients for this specific game
-    TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
-      game_state: updated_game_state
-    })
+        # Broadcast the update to all connected clients for this specific game
+        TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
+          game_state: updated_game_state
+        })
 
-    {:noreply,
-     socket
-     |> assign(:game_state, updated_game_state)
-     |> assign(:player_id, nil)
-     |> assign(:player_name, nil)}
+        {:noreply,
+         socket
+         |> assign(:game_state, updated_game_state)
+         |> assign(:player_id, nil)
+         |> assign(:player_name, nil)}
+
+      {:error, :not_found} ->
+        # Game no longer exists, redirect to create a new game
+        {:noreply, push_navigate(socket, to: "/game")}
+    end
   end
 
   def handle_event("toggle_ready", _params, socket) do
@@ -366,19 +382,33 @@ defmodule TarabishWeb.CardGameLive do
     game_id = socket.assigns.game_id
 
     # Toggle player ready status via GameServer
-    updated_game_state = GameServer.toggle_player_ready(game_id, player_id)
+    case GameManager.get_game_pid(game_id) do
+      {:ok, _pid} ->
+        updated_game_state = GameServer.toggle_player_ready(game_id, player_id)
 
-    # Broadcast the update to all connected clients for this specific game
-    TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
-      game_state: updated_game_state
-    })
+        # Broadcast the update to all connected clients for this specific game
+        TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
+          game_state: updated_game_state
+        })
 
-    {:noreply, assign(socket, :game_state, updated_game_state)}
+        {:noreply, assign(socket, :game_state, updated_game_state)}
+
+      {:error, :not_found} ->
+        # Game no longer exists, redirect to create a new game
+        {:noreply, push_navigate(socket, to: "/game")}
+    end
   end
 
   # Handle broadcast messages
   def handle_info(%{topic: "game:" <> _game_id, payload: %{game_state: game_state}}, socket) do
     {:noreply, assign(socket, :game_state, game_state)}
+  end
+
+  # Handle the case where the GenServer process is terminated
+  def handle_info({:EXIT, _pid, :normal}, socket) do
+    # The game server was stopped normally (likely because it became empty)
+    # Redirect to create a new game
+    {:noreply, push_navigate(socket, to: "/game")}
   end
 
   # Handle disconnection
@@ -389,12 +419,19 @@ defmodule TarabishWeb.CardGameLive do
       game_id = socket.assigns.game_id
 
       # Remove player from game via GameServer
-      updated_game_state = GameServer.remove_player(game_id, player_id)
+      case GameManager.get_game_pid(game_id) do
+        {:ok, _pid} ->
+          updated_game_state = GameServer.remove_player(game_id, player_id)
 
-      # Broadcast the update to all connected clients for this specific game
-      TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
-        game_state: updated_game_state
-      })
+          # Broadcast the update to all connected clients for this specific game
+          TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
+            game_state: updated_game_state
+          })
+
+        {:error, :not_found} ->
+          # Game no longer exists, nothing to do
+          :ok
+      end
     end
 
     :ok

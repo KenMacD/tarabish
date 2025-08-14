@@ -7,9 +7,9 @@ defmodule TarabishWeb.CardGameLiveTest do
   alias Tarabish.GameServer
 
   setup do
-    # Create a new game for each test
-    {:ok, game_id} = GameManager.create_game()
-    {:ok, game_id: game_id}
+    # Start the application to ensure the supervisor and registry are available
+    Application.ensure_all_started(:tarabish)
+    :ok
   end
 
   describe "mounting" do
@@ -167,6 +167,23 @@ defmodule TarabishWeb.CardGameLiveTest do
       assert html =~ "Game in progress"
       # Should show cards (we can't easily check the exact cards in this test)
       assert html =~ "Your Hand"
+    end
+
+    test "redirects to new game when current game is stopped", %{conn: conn} do
+      # Create a game and navigate to it
+      {:ok, game_id} = GameManager.create_game()
+      {:ok, view, _html} = live(conn, "/game/#{game_id}")
+
+      # Join the game as north player
+      view |> element("button", "North Seat") |> render_click()
+      view |> form("form", %{name: "Alice", seat: "north"}) |> render_submit()
+
+      # Remove the player, which should stop the game
+      html = view |> element("button", "Leave Game") |> render_click()
+
+      # We should be redirected to the game creation page
+      assert html =~ "Tarabish Card Game"
+      assert html =~ "Join Game"
     end
   end
 end

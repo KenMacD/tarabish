@@ -13,6 +13,7 @@ This application supports multiple concurrent games, each with a unique ID and U
 - `GameServer` processes supervised by `DynamicSupervisor` with unique names registered in the `GameRegistry`
 - Each game runs in its own isolated process
 - LiveView routes updated to support both creating new games (`/game`) and accessing existing ones (`/game/:game_id`)
+- Games are automatically cleaned up when they have no players remaining
 
 ### Useful development commands
 
