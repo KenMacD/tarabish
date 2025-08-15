@@ -4,6 +4,10 @@ defmodule TarabishWeb.CardGameLive do
   alias Tarabish.GameManager
   alias Tarabish.GameServer
   alias Tarabish.CardGame
+  alias TarabishWeb.Components.TablePlayerSeat
+  alias TarabishWeb.Components.TrickDisplay
+  alias TarabishWeb.Components.LobbyView
+  alias TarabishWeb.Components.PlayerView
 
   def mount(%{"game_id" => game_id} = params, _session, socket) do
     # Check if the game exists
@@ -189,7 +193,7 @@ defmodule TarabishWeb.CardGameLive do
       <div class="absolute inset-0 flex flex-col">
         <!-- Top player -->
         <div class="flex justify-center pt-4">
-          <.table_player_seat
+          <TablePlayerSeat.table_player_seat
             player={@rotated_seats.top.player}
             seat={@rotated_seats.top.seat}
             current_player_id={@player_id}
@@ -200,7 +204,7 @@ defmodule TarabishWeb.CardGameLive do
         <div class="flex flex-1">
           <!-- Left player -->
           <div class="flex items-center pl-4">
-            <.table_player_seat
+            <TablePlayerSeat.table_player_seat
               player={@rotated_seats.left.player}
               seat={@rotated_seats.left.seat}
               current_player_id={@player_id}
@@ -212,19 +216,19 @@ defmodule TarabishWeb.CardGameLive do
           <div class="flex-1 flex flex-col items-center justify-center relative">
             <!-- Trick cards displayed in a plus pattern -->
             <%= if @game_state.phase == :playing do %>
-              <.trick_display game_state={@game_state} rotated_seats={@rotated_seats} />
+              <TrickDisplay.trick_display game_state={@game_state} rotated_seats={@rotated_seats} />
             <% end %>
 
             <%= if @game_state.phase != :playing do %>
               <%= if @player_id && @game_state.phase != :playing do %>
-                <.player_view
+                <PlayerView.player_view
                   game_state={@game_state}
                   player_id={@player_id}
                   player_name={@player_name}
                 />
               <% else %>
                 <%= if !@player_id do %>
-                  <.lobby_view game_state={@game_state} selected_seat={@selected_seat} />
+                  <LobbyView.lobby_view game_state={@game_state} selected_seat={@selected_seat} />
                 <% end %>
               <% end %>
             <% end %>
@@ -232,7 +236,7 @@ defmodule TarabishWeb.CardGameLive do
           
     <!-- Right player -->
           <div class="flex items-center pr-4">
-            <.table_player_seat
+            <TablePlayerSeat.table_player_seat
               player={@rotated_seats.right.player}
               seat={@rotated_seats.right.seat}
               current_player_id={@player_id}
@@ -243,7 +247,7 @@ defmodule TarabishWeb.CardGameLive do
         
     <!-- Bottom player (current player's seat) -->
         <div class="flex justify-center pb-4">
-          <.table_player_seat
+          <TablePlayerSeat.table_player_seat
             player={@rotated_seats.bottom.player}
             seat={@rotated_seats.bottom.seat}
             current_player_id={@player_id}
@@ -288,319 +292,6 @@ defmodule TarabishWeb.CardGameLive do
     """
   end
 
-  def lobby_view(assigns) do
-    ~H"""
-    <div class="bg-amber-900 rounded-box p-6 shadow-xl border-4 border-amber-700 max-w-2xl w-full">
-      <h2 class="text-2xl font-semibold mb-4 text-center text-white">Join Game</h2>
-
-      <div class="text-center mb-6">
-        <p class="text-white">Click on an available seat at the table to join the game</p>
-      </div>
-
-      <%= if @selected_seat do %>
-        <form phx-submit="join" class="max-w-md mx-auto">
-          <div class="form-control mb-4">
-            <label class="label">
-              <span class="label-text text-white">Your Name</span>
-            </label>
-            <input
-              type="text"
-              name="name"
-              placeholder="Enter your name"
-              class="input input-bordered"
-              required
-            />
-            <input type="hidden" name="seat" value={@selected_seat} />
-          </div>
-          <div class="flex justify-center gap-2">
-            <button type="submit" class="btn btn-primary">
-              Sit at {@selected_seat |> to_string() |> String.capitalize()} Seat
-            </button>
-            <button type="button" phx-click="clear_seat" class="btn btn-ghost">Cancel</button>
-          </div>
-        </form>
-      <% else %>
-        <%= if CardGame.available_seats(@game_state) == [] do %>
-          <div class="alert alert-info">
-            <span>Game is full. Please wait for a spot to open.</span>
-          </div>
-        <% end %>
-      <% end %>
-    </div>
-    """
-  end
-
-  def seat_view(assigns) do
-    ~H"""
-    <%= if @player do %>
-      <div class="bg-base-100 rounded-box p-4 flex flex-col items-center">
-        <div class="avatar placeholder mb-2">
-          <div class="bg-neutral text-neutral-content rounded-full w-12 h-12 flex items-center justify-center">
-            <span class="text-lg leading-none flex items-center justify-center">
-              {String.at(@player.name, 0)}
-            </span>
-          </div>
-        </div>
-        <p class="font-medium text-center">{@player.name}</p>
-        <p class="text-sm opacity-70">{String.capitalize(to_string(@seat))} Seat</p>
-        <%= if @player.ready do %>
-          <div class="mt-2 badge badge-success">Ready</div>
-        <% else %>
-          <div class="mt-2 badge badge-ghost">Not Ready</div>
-        <% end %>
-      </div>
-    <% else %>
-      <button
-        phx-click="select_seat"
-        phx-value-seat={@seat}
-        class={"bg-base-100 rounded-box p-4 flex flex-col items-center w-full h-full #{if @selected_seat == @seat, do: "border-2 border-primary", else: "hover:bg-base-300"}"}
-      >
-        <div class="avatar placeholder mb-2">
-          <div class="bg-neutral text-neutral-content rounded-full w-12 h-12 flex items-center justify-center">
-            <span class="text-lg leading-none flex items-center justify-center">
-              {String.at(to_string(@seat), 0) |> String.upcase()}
-            </span>
-          </div>
-        </div>
-        <p class="font-medium">{String.capitalize(to_string(@seat))} Seat</p>
-        <p class="text-sm opacity-70">Available</p>
-      </button>
-    <% end %>
-    """
-  end
-
-  def player_view(assigns) do
-    ~H"""
-    <div class="bg-amber-900 rounded-box p-6 shadow-xl border-4 border-amber-700 max-w-2xl w-full">
-      <div class="flex justify-between items-center mb-4">
-        <h2 class="text-2xl font-semibold text-white">Welcome, {@player_name}!</h2>
-        <button phx-click="leave" class="btn btn-ghost text-white">Leave Game</button>
-      </div>
-
-      <div class="mb-6">
-        <h3 class="text-xl font-medium mb-2 text-white">Game Status</h3>
-        <div class="bg-amber-800 rounded-box p-4 text-center">
-          <div class="mb-2">
-            <span class="font-bold text-white">Phase:</span>
-            <span class="badge badge-primary ml-2">{@game_state.phase}</span>
-          </div>
-          <%= if @game_state.phase == :waiting do %>
-            <p class="text-white">Waiting for all players to be ready...</p>
-          <% else %>
-            <p class="text-white">Game in progress</p>
-          <% end %>
-        </div>
-      </div>
-
-      <div class="flex justify-center mb-6">
-        <%= if @game_state.phase == :waiting do %>
-          <button phx-click="toggle_ready" class="btn btn-primary">
-            <%= if player_ready?(@game_state, @player_id) do %>
-              Not Ready
-            <% else %>
-              Ready
-            <% end %>
-          </button>
-        <% end %>
-      </div>
-
-      <%= if @game_state.phase == :bidding and @game_state.current_bidder &&
-            get_player_seat(@game_state, @player_id) == @game_state.current_bidder do %>
-        <div class="mt-4 mb-6">
-          <h3 class="text-xl font-medium mb-2 text-white">Choose Trump Suit</h3>
-          <div class="flex flex-wrap gap-2 justify-center">
-            <button phx-click="make_bid" phx-value-suit="hearts" class="btn btn-primary">
-              ♥ Hearts
-            </button>
-            <button phx-click="make_bid" phx-value-suit="diamonds" class="btn btn-primary">
-              ♦ Diamonds
-            </button>
-            <button phx-click="make_bid" phx-value-suit="clubs" class="btn btn-primary">
-              ♣ Clubs
-            </button>
-            <button phx-click="make_bid" phx-value-suit="spades" class="btn btn-primary">
-              ♠ Spades
-            </button>
-            <button phx-click="pass_bid" class="btn btn-secondary">
-              Pass
-            </button>
-          </div>
-        </div>
-      <% end %>
-    </div>
-    """
-  end
-
-  def table_player_seat(assigns) do
-    ~H"""
-    <%= if @player do %>
-      <div class="bg-amber-800 rounded-lg p-3 shadow-lg min-w-[120px] relative">
-        <div class="flex flex-col items-center">
-          <div class="avatar placeholder mb-2">
-            <div class="bg-neutral text-neutral-content rounded-full w-10 h-10 flex items-center justify-center">
-              <span class="text-sm leading-none flex items-center justify-center">
-                {String.at(@player.name, 0)}
-              </span>
-            </div>
-          </div>
-          <p class="font-medium text-center text-white text-sm truncate max-w-[100px]">
-            {if @player.id == @current_player_id, do: "(You) ", else: ""}{@player.name}
-          </p>
-          <p class="text-xs text-white opacity-70">{String.capitalize(to_string(@seat))} Position</p>
-          <%= if @player.ready do %>
-            <div class="mt-1 badge badge-success badge-xs">Ready</div>
-          <% else %>
-            <div class="mt-1 badge badge-ghost badge-xs">Not Ready</div>
-          <% end %>
-        </div>
-        <%= if @dealer == @seat do %>
-          <div class="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold border-2 border-white">
-            D
-          </div>
-        <% end %>
-      </div>
-    <% else %>
-      <!-- Empty seat that can be clicked to join -->
-      <button
-        phx-click="select_seat"
-        phx-value-seat={@seat}
-        class="bg-amber-800 rounded-lg p-3 shadow-lg min-w-[120px] hover:bg-amber-700 transition-colors relative"
-      >
-        <div class="flex flex-col items-center opacity-70">
-          <div class="avatar placeholder mb-2">
-            <div class="bg-neutral text-neutral-content rounded-full w-10 h-10 flex items-center justify-center">
-              <span class="text-sm leading-none flex items-center justify-center">
-                {String.at(to_string(@seat), 0) |> String.upcase()}
-              </span>
-            </div>
-          </div>
-          <p class="font-medium text-center text-white text-sm">
-            {String.capitalize(to_string(@seat))} Position
-          </p>
-          <p class="text-xs text-white">Click to join</p>
-        </div>
-        <%= if @dealer == @seat do %>
-          <div class="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold border-2 border-white">
-            D
-          </div>
-        <% end %>
-      </button>
-    <% end %>
-    """
-  end
-
-  defp player_ready?(game_state, player_id) do
-    players = CardGame.players(game_state)
-
-    case Enum.find(players, &(&1.id == player_id)) do
-      nil -> false
-      player -> player.ready
-    end
-  end
-
-  defp get_player_hand(game_state, player_id) do
-    Map.get(game_state.hands, player_id, [])
-  end
-
-  def trick_display(assigns) do
-    ~H"""
-    <!-- Trick cards displayed in a plus pattern -->
-    <div class="relative w-48 h-48">
-      <!-- Top card (north) -->
-      <%= for {seat, card} <- @game_state.trick || [] do %>
-        <%= if seat == @rotated_seats.top.seat do %>
-          <div class="absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white text-black rounded p-2 w-12 h-16 flex flex-col items-center justify-center border shadow">
-            <div class="text-center">
-              <div class="font-bold text-sm">{card_display(card)}</div>
-              <div class="text-xs mt-1">{suit_display(card)}</div>
-            </div>
-          </div>
-        <% end %>
-      <% end %>
-      
-    <!-- Right card (east) -->
-      <%= for {seat, card} <- @game_state.trick || [] do %>
-        <%= if seat == @rotated_seats.right.seat do %>
-          <div class="absolute right-0 top-1/2 transform translate-x-1/2 -translate-y-1/2 bg-white text-black rounded p-2 w-12 h-16 flex flex-col items-center justify-center border shadow">
-            <div class="text-center">
-              <div class="font-bold text-sm">{card_display(card)}</div>
-              <div class="text-xs mt-1">{suit_display(card)}</div>
-            </div>
-          </div>
-        <% end %>
-      <% end %>
-      
-    <!-- Bottom card (south) -->
-      <%= for {seat, card} <- @game_state.trick || [] do %>
-        <%= if seat == @rotated_seats.bottom.seat do %>
-          <div class="absolute bottom-0 left-1/2 transform -translate-x-1/2 translate-y-1/2 bg-white text-black rounded p-2 w-12 h-16 flex flex-col items-center justify-center border shadow">
-            <div class="text-center">
-              <div class="font-bold text-sm">{card_display(card)}</div>
-              <div class="text-xs mt-1">{suit_display(card)}</div>
-            </div>
-          </div>
-        <% end %>
-      <% end %>
-      
-    <!-- Left card (west) -->
-      <%= for {seat, card} <- @game_state.trick || [] do %>
-        <%= if seat == @rotated_seats.left.seat do %>
-          <div class="absolute left-0 top-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white text-black rounded p-2 w-12 h-16 flex flex-col items-center justify-center border shadow">
-            <div class="text-center">
-              <div class="font-bold text-sm">{card_display(card)}</div>
-              <div class="text-xs mt-1">{suit_display(card)}</div>
-            </div>
-          </div>
-        <% end %>
-      <% end %>
-      
-    <!-- Center indicator -->
-      <%= if !@game_state.trick || length(@game_state.trick) == 0 do %>
-        <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-white opacity-50">
-          <div class="text-center">
-            <div class="text-sm">Waiting for cards</div>
-            <div class="text-xs mt-1">
-              Current player: {if @game_state.current_player,
-                do: String.capitalize(to_string(@game_state.current_player)),
-                else: "None"}
-            </div>
-          </div>
-        </div>
-      <% end %>
-    </div>
-    """
-  end
-
-  defp card_display(card) do
-    case card.rank do
-      :ace -> "A"
-      :king -> "K"
-      :queen -> "Q"
-      :jack -> "J"
-      rank when is_integer(rank) -> rank
-      _ -> "?"
-    end
-  end
-
-  defp suit_display(card) do
-    case card.suit do
-      :hearts -> "♥"
-      :diamonds -> "♦"
-      :clubs -> "♣"
-      :spades -> "♠"
-    end
-  end
-
-  defp get_player_seat(game_state, player_id) do
-    case Enum.find(game_state.seats, fn {_seat, player} ->
-           player && player.id == player_id
-         end) do
-      {seat, _player} -> seat
-      nil -> nil
-    end
-  end
-
-  # Make this function public for testing
   def rotate_seats_for_display(seats, player_seat) do
     case player_seat do
       :north ->
@@ -651,6 +342,39 @@ defmodule TarabishWeb.CardGameLive do
           bottom: %{seat: :south, player: seats.south},
           left: %{seat: :west, player: seats.west}
         }
+    end
+  end
+
+  defp get_player_seat(game_state, player_id) do
+    case Enum.find(game_state.seats, fn {_seat, player} ->
+           player && player.id == player_id
+         end) do
+      {seat, _player} -> seat
+      nil -> nil
+    end
+  end
+
+  defp get_player_hand(game_state, player_id) do
+    Map.get(game_state.hands, player_id, [])
+  end
+
+  defp card_display(card) do
+    case card.rank do
+      :ace -> "A"
+      :king -> "K"
+      :queen -> "Q"
+      :jack -> "J"
+      rank when is_integer(rank) -> rank
+      _ -> "?"
+    end
+  end
+
+  defp suit_display(card) do
+    case card.suit do
+      :hearts -> "♥"
+      :diamonds -> "♦"
+      :clubs -> "♣"
+      :spades -> "♠"
     end
   end
 

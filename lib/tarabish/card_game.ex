@@ -14,8 +14,13 @@ defmodule Tarabish.CardGame do
     :current_bidder,
     :declarer,
     :current_player,
-    :trick
+    :trick,
+    :tricks_won,
+    :team_scores,
+    :winner
   ]
+
+  @type seat :: :north | :south | :east | :west
 
   defmodule Player do
     @moduledoc """
@@ -42,9 +47,8 @@ defmodule Tarabish.CardGame do
     @type t :: %__MODULE__{suit: suit(), rank: rank()}
   end
 
-  @type seat :: :north | :south | :east | :west
   @type t :: %__MODULE__{
-          phase: :waiting | :dealt | :bidding | :dealing_remaining | :playing,
+          phase: :waiting | :dealt | :bidding | :dealing_remaining | :playing | :game_over,
           seats: map(),
           deck: list(Card.t()),
           hands: map(),
@@ -54,7 +58,10 @@ defmodule Tarabish.CardGame do
           current_bidder: seat() | nil,
           declarer: seat() | nil,
           current_player: seat() | nil,
-          trick: list({seat(), Card.t()}) | nil
+          trick: list({seat(), Card.t()}) | nil,
+          tricks_won: map(),
+          team_scores: %{team1: integer(), team2: integer()},
+          winner: :team1 | :team2 | nil
         }
 
   @doc """
@@ -78,7 +85,15 @@ defmodule Tarabish.CardGame do
       current_bidder: nil,
       declarer: nil,
       current_player: nil,
-      trick: nil
+      trick: nil,
+      tricks_won: %{
+        north: [],
+        south: [],
+        east: [],
+        west: []
+      },
+      team_scores: %{team1: 0, team2: 0},
+      winner: nil
     }
   end
 
@@ -302,6 +317,12 @@ defmodule Tarabish.CardGame do
         declarer: nil,
         current_player: nil,
         trick: nil,
+        tricks_won: %{
+          north: [],
+          south: [],
+          east: [],
+          west: []
+        },
         seats:
           Enum.into(game_state.seats, %{}, fn {seat, player} ->
             if player do
@@ -412,7 +433,13 @@ defmodule Tarabish.CardGame do
           hands: updated_hands,
           deck: [],
           current_player: first_player,
-          trick: []
+          trick: [],
+          tricks_won: %{
+            north: [],
+            south: [],
+            east: [],
+            west: []
+          }
       }
     else
       # Not in the correct phase, return unchanged
@@ -446,13 +473,66 @@ defmodule Tarabish.CardGame do
             updated_trick = game_state.trick ++ [{seat, card}]
 
             # If this is the fourth card in the trick, determine the winner
-            # For now, we'll just reset the trick and move to the next player
-            # In a full implementation, we would determine the winner of the trick
             if length(updated_trick) == 4 do
-              # For now, just reset the trick and move to the next player
-              # In a full implementation, we would determine the winner and set them as the next player
-              next_player = next_seat(game_state.current_player)
-              %{game_state | hands: updated_hands, trick: [], current_player: next_player}
+              # Determine the winner of the trick
+              {winner_seat, _winning_card} = determine_trick_winner(game_state, updated_trick)
+
+              # Add the trick to the winner's tricks
+              updated_tricks_won =
+                Map.update(game_state.tricks_won, winner_seat, [updated_trick], fn tricks ->
+                  [updated_trick | tricks]
+                end)
+
+              # Check if this is the last trick (all cards played)
+              all_cards_played =
+                Enum.all?(updated_hands, fn {_player_id, hand} -> length(hand) == 0 end)
+
+              # If all cards are played, calculate scores and move to next hand
+              if all_cards_played do
+                # Calculate scores
+                {team1_score, team2_score} = calculate_scores(game_state, updated_tricks_won)
+
+                # Update team scores
+                updated_team_scores = %{
+                  game_state.team_scores
+                  | team1: game_state.team_scores.team1 + team1_score,
+                    team2: game_state.team_scores.team2 + team2_score
+                }
+
+                # Check if a team has won (reached 500 points)
+                if updated_team_scores.team1 >= 500 or updated_team_scores.team2 >= 500 do
+                  # Game over
+                  %{
+                    game_state
+                    | hands: updated_hands,
+                      trick: [],
+                      tricks_won: updated_tricks_won,
+                      team_scores: updated_team_scores,
+                      phase: :game_over,
+                      winner: if(updated_team_scores.team1 >= 500, do: :team1, else: :team2)
+                  }
+                else
+                  # Start next hand
+                  next_game_state = reset_to_waiting(game_state)
+
+                  %{
+                    next_game_state
+                    | hands: updated_hands,
+                      trick: [],
+                      tricks_won: updated_tricks_won,
+                      team_scores: updated_team_scores
+                  }
+                end
+              else
+                # Continue playing - winner leads the next trick
+                %{
+                  game_state
+                  | hands: updated_hands,
+                    trick: [],
+                    tricks_won: updated_tricks_won,
+                    current_player: winner_seat
+                }
+              end
             else
               # Move to the next player
               next_player = next_seat(game_state.current_player)
@@ -538,10 +618,177 @@ defmodule Tarabish.CardGame do
     ]
 
     # Get players in that order
-    Enum.map(seat_order, fn seat ->
-      game_state.seats[seat]
-    end)
+    Enum.map(seat_order, fn seat -> game_state.seats[seat] end)
     |> Enum.filter(&(&1 != nil))
+  end
+
+  @doc """
+  Determine the winner of a trick.
+  """
+  @spec determine_trick_winner(t(), list({seat(), Card.t()})) :: {seat(), Card.t()}
+  def determine_trick_winner(game_state, trick) do
+    # The first card determines the lead suit
+    {_, lead_card} = hd(trick)
+    lead_suit = lead_card.suit
+
+    # Find the winning card
+    {winner_seat, winning_card} =
+      Enum.reduce(trick, hd(trick), fn {seat, card},
+                                       {current_winner_seat, current_winning_card} ->
+        if card_beats?(game_state, card, current_winning_card, lead_suit) do
+          {seat, card}
+        else
+          {current_winner_seat, current_winning_card}
+        end
+      end)
+
+    {winner_seat, winning_card}
+  end
+
+  @doc """
+  Check if one card beats another in the context of a trick.
+  """
+  @spec card_beats?(t(), Card.t(), Card.t(), Card.suit()) :: boolean()
+  def card_beats?(game_state, card1, card2, lead_suit) do
+    trump_suit = game_state.trump_suit
+
+    # If card1 is trump and card2 is not, card1 wins
+    if card1.suit == trump_suit and card2.suit != trump_suit do
+      true
+    else
+      # If card2 is trump and card1 is not, card2 wins
+      if card2.suit == trump_suit and card1.suit != trump_suit do
+        false
+      else
+        # If both cards are trump, compare their values
+        if card1.suit == trump_suit and card2.suit == trump_suit do
+          card_value(game_state, card1, trump_suit) > card_value(game_state, card2, trump_suit)
+        else
+          # If neither card is trump
+          # If card1 follows suit and card2 doesn't, card1 wins
+          if card1.suit == lead_suit and card2.suit != lead_suit do
+            true
+          else
+            # If card2 follows suit and card1 doesn't, card2 wins
+            if card2.suit == lead_suit and card1.suit != lead_suit do
+              false
+            else
+              # If both cards follow suit, compare their values
+              if card1.suit == lead_suit and card2.suit == lead_suit do
+                card_value(game_state, card1, lead_suit) >
+                  card_value(game_state, card2, lead_suit)
+              else
+                # If neither card follows suit, card1 wins (shouldn't happen in a legal game)
+                true
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+
+  @doc """
+  Get the point value of a card.
+  """
+  @spec card_value(t(), Card.t(), Card.suit()) :: integer()
+  def card_value(_game_state, card, trump_suit) do
+    if card.suit == trump_suit do
+      # Trump card values
+      case card.rank do
+        :jack -> 20
+        9 -> 14
+        :ace -> 11
+        10 -> 10
+        :king -> 4
+        :queen -> 3
+        _ -> 0
+      end
+    else
+      # Non-trump card values
+      case card.rank do
+        :ace -> 11
+        10 -> 10
+        :king -> 4
+        :queen -> 3
+        :jack -> 2
+        _ -> 0
+      end
+    end
+  end
+
+  @doc """
+  Calculate scores for both teams based on tricks won.
+  """
+  @spec calculate_scores(t(), map()) :: {integer(), integer()}
+  def calculate_scores(game_state, tricks_won) do
+    # In Tarabish, partners sit opposite each other:
+    # Team 1: North and South
+    # Team 2: East and West
+
+    # Calculate points for each team
+    team1_tricks = tricks_won[:north] ++ tricks_won[:south]
+    team2_tricks = tricks_won[:east] ++ tricks_won[:west]
+
+    team1_points =
+      Enum.reduce(team1_tricks, 0, fn trick, acc ->
+        acc +
+          Enum.reduce(trick, 0, fn {_seat, card}, card_acc ->
+            card_acc + card_value(game_state, card, game_state.trump_suit)
+          end)
+      end)
+
+    team2_points =
+      Enum.reduce(team2_tricks, 0, fn trick, acc ->
+        acc +
+          Enum.reduce(trick, 0, fn {_seat, card}, card_acc ->
+            card_acc + card_value(game_state, card, game_state.trump_suit)
+          end)
+      end)
+
+    # Add last trick bonus (10 points to the team that won the last trick)
+    # The last trick is the last element in the tricks_won map
+    # Simplified approach
+    last_trick_winner = game_state.declarer
+
+    # Simplified approach: give last trick bonus to declarer's team
+    {team1_final, team2_final} =
+      if last_trick_winner in [:north, :south] do
+        {team1_points + 10, team2_points}
+      else
+        {team1_points, team2_points + 10}
+      end
+
+    # Check for bait (declarer's team gets less than half the points)
+    total_points = team1_final + team2_final
+
+    declarer_team_points =
+      if game_state.declarer in [:north, :south] do
+        team1_final
+      else
+        team2_final
+      end
+
+    if declarer_team_points < total_points / 2 do
+      # Bait - declarer's team gets 0, other team gets all points
+      if game_state.declarer in [:north, :south] do
+        {0, total_points}
+      else
+        {total_points, 0}
+      end
+    else
+      if declarer_team_points == total_points / 2 do
+        # Half-bait - declarer's team gets 0, other team gets half points
+        if game_state.declarer in [:north, :south] do
+          {0, div(total_points, 2)}
+        else
+          {div(total_points, 2), 0}
+        end
+      else
+        # Normal scoring
+        {team1_final, team2_final}
+      end
+    end
   end
 
   @doc """

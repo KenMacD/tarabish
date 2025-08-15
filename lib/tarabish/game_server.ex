@@ -215,12 +215,16 @@ defmodule Tarabish.GameServer do
         # Remove the monitor reference
         monitored_players = Map.delete(state.monitored_players, ref)
 
-        # Reset the game phase if a player leaves after cards have been dealt
+        # Reset the game phase if a player leaves during active gameplay
+        # We reset for :dealt, :bidding, :dealing_remaining, and :playing phases
+        # because the game cannot continue with fewer than 4 players
         updated_game_state =
-          if updated_game_state.phase == :dealt do
-            CardGame.reset_to_waiting(updated_game_state)
-          else
-            updated_game_state
+          case updated_game_state.phase do
+            phase when phase in [:dealt, :bidding, :dealing_remaining, :playing] ->
+              CardGame.reset_to_waiting(updated_game_state)
+
+            _ ->
+              updated_game_state
           end
 
         # Broadcast the update to all connected clients for this specific game

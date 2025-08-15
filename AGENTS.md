@@ -361,4 +361,12 @@ When implementing new features or fixing bugs in the card game implementation, a
 - UI updates are properly broadcast to all connected clients
 - Tests are added or updated to cover the new functionality
 
+### Important Notes for Agents
+
+1. **Do not run the Phoenix server**: The `mix phx.server` command starts a server that runs indefinitely. Instead, use `mix test` to verify functionality.
+
+2. **Misplay support has been removed**: The implementation focuses on enforcing that only valid cards can be played, eliminating the need for misplay detection and penalties.
+
+3. **Component refactoring**: Large LiveView files have been refactored into separate component files in the `lib/tarabish_web/components/` directory for better maintainability.
+
 <!-- usage-rules-end -->
