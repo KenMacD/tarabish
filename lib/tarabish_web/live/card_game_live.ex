@@ -91,6 +91,14 @@ defmodule TarabishWeb.CardGameLive do
 
     ~H"""
     <div class="fixed inset-0 bg-green-700 overflow-hidden">
+      <!-- Game phase indicator moved to top right -->
+      <div class="absolute top-4 right-4 alert alert-info">
+        <div>
+          <span class="font-bold">Game Phase:</span>
+          <span class="badge badge-primary">{@game_state.phase}</span>
+        </div>
+      </div>
+
       <div class="absolute inset-0 bg-green-800 rounded-full m-4 shadow-xl border-8 border-amber-800">
       </div>
       
@@ -119,22 +127,16 @@ defmodule TarabishWeb.CardGameLive do
           
     <!-- Center game info -->
           <div class="flex-1 flex flex-col items-center justify-center">
-            <!-- Game phase indicator -->
-            <div class="alert alert-info mb-4">
-              <div>
-                <span class="font-bold">Game Phase:</span>
-                <span class="badge badge-primary">{@game_state.phase}</span>
-              </div>
-            </div>
-
-            <%= if @player_id do %>
+            <%= if @player_id && @game_state.phase != :playing do %>
               <.player_view
                 game_state={@game_state}
                 player_id={@player_id}
                 player_name={@player_name}
               />
             <% else %>
-              <.lobby_view game_state={@game_state} selected_seat={@selected_seat} />
+              <%= if !@player_id do %>
+                <.lobby_view game_state={@game_state} selected_seat={@selected_seat} />
+              <% end %>
             <% end %>
           </div>
           
