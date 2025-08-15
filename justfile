@@ -25,3 +25,5 @@ lint:
 	@echo "Linting code..."
 	@echo "Running Dialyzer..."
 	MIX_ENV=dev mix dialyzer
+	@echo "Running Credo..."
+	MIX_ENV=dev mix credo
