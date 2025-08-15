@@ -4,6 +4,12 @@ This is a web application written using the Phoenix web framework.
 
 - Use `mix precommit` alias when you are done with all changes and fix any pending issues
 - Use the already included and available `:req` (`Req`) library for HTTP requests, **avoid** `:httpoison`, `:tesla`, and `:httpc`. Req is included by default and is the preferred HTTP client for Phoenix apps
+- **Documentation Updates**: When implementing new features or discovering important implementation details, update the documentation files (QWEN.md and this file) to capture knowledge that may be useful for future development. This includes:
+  - New patterns or conventions adopted
+  - Important implementation details
+  - Complex business logic
+  - UI/UX decisions
+  - Testing strategies
 
 ### Multi-game support
 
@@ -319,4 +325,40 @@ And **never** do this:
 - You are FORBIDDEN from accessing the changeset in the template as it will cause errors
 - **Never** use `<.form let={f} ...>` in the template, instead **always use `<.form for={@form} ...>`**, then drive all form references from the form assign as in `@form[:field]`. The UI should **always** be driven by a `to_form/2` assigned in the LiveView module that is derived from a changeset
 <!-- phoenix:liveview-end -->
+
+## Card Game Implementation Details
+
+### Game State Management
+
+The Tarabish card game implementation uses a structured approach to manage game state:
+
+1. **Game State Structure**: The game state is maintained in the `Tarabish.CardGame` module with fields for tracking all aspects of the game including phase, seats, deck, hands, trump suit, dealer, current bidder, declarer, current player, and trick.
+
+2. **Game Phases**: The game transitions through multiple phases (:waiting, :dealt, :bidding, :dealing_remaining, :playing) with specific logic for each phase.
+
+3. **Player Turns**: During the playing phase, the `current_player` field tracks which player's turn it is, and the `trick` field tracks cards played in the current trick.
+
+### UI Implementation
+
+1. **Table Layout**: The game table is displayed with players positioned around the table (top, right, bottom, left).
+
+2. **Trick Display**: During the playing phase, cards played in the current trick are displayed in a plus pattern in the center of the table.
+
+3. **Player Hands**: Player hands are displayed at the bottom of the screen, with clickable cards for the current player during their turn.
+
+4. **Phase Indicators**: Game phase information is displayed in the top-right corner of the screen.
+
+### Testing
+
+1. **Comprehensive Test Coverage**: The project includes extensive tests for all game logic, including card dealing, bidding mechanics, dealer rotation, card playing, and game phase transitions.
+
+2. **Flexible Test Assertions**: Tests are written to be flexible with random dealer selection rather than assuming specific dealer positions.
+
+When implementing new features or fixing bugs in the card game implementation, always ensure:
+- Game state transitions are properly handled
+- Player turns are correctly managed
+- Legal plays are validated
+- UI updates are properly broadcast to all connected clients
+- Tests are added or updated to cover the new functionality
+
 <!-- usage-rules-end -->
