@@ -11,6 +11,12 @@ format:
 test:
 	mix test
 
+deps-outdated:
+	mix "hex.outdated"
+
+deps-update:
+	mix "deps.update" --all
+
 setup:
 	@echo "Getting deps for development environment..."
 	MIX_ENV=dev mix deps.get
