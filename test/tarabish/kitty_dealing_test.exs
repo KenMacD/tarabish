@@ -18,12 +18,12 @@ defmodule Tarabish.RemainingCardsDealingTest do
       assert game_state.phase == :bidding
       assert length(game_state.deck) == 12
 
-      # First player (east) makes a bid
-      updated_game_state = CardGame.make_bid(game_state, :east, :hearts)
+      # First player (left of dealer) makes a bid
+      updated_game_state = CardGame.make_bid(game_state, game_state.current_bidder, :hearts)
 
       assert updated_game_state.phase == :dealing_remaining
       assert updated_game_state.trump_suit == :hearts
-      assert updated_game_state.declarer == :east
+      assert updated_game_state.declarer == game_state.current_bidder
       assert updated_game_state.current_bidder == nil
     end
 
@@ -65,17 +65,29 @@ defmodule Tarabish.RemainingCardsDealingTest do
       game_state = CardGame.add_player_to_seat(game_state, "player3", "Charlie", :east)
       game_state = CardGame.add_player_to_seat(game_state, "player4", "David", :west)
 
-      # Deal cards - dealer is north, so first bidder is east
+      # Deal cards - dealer is randomly selected
       game_state = CardGame.deal_cards(game_state)
 
       # Make a bid to move to dealing_remaining phase
       game_state = CardGame.make_bid(game_state, game_state.current_bidder, :hearts)
       assert game_state.phase == :dealing_remaining
 
-      # Check the order of players
+      # Check the order of players - should start left of dealer
       players_in_order = CardGame.players_in_order(game_state)
       player_names_in_order = Enum.map(players_in_order, fn player -> player.name end)
-      assert player_names_in_order == ["Charlie", "Bob", "David", "Alice"]
+
+      # The order should start with the player left of the dealer, then go clockwise
+      first_player = CardGame.next_seat(game_state.dealer)
+
+      expected_order =
+        case first_player do
+          :east -> ["Charlie", "Bob", "David", "Alice"]
+          :south -> ["Bob", "David", "Alice", "Charlie"]
+          :west -> ["David", "Alice", "Charlie", "Bob"]
+          :north -> ["Alice", "Charlie", "Bob", "David"]
+        end
+
+      assert player_names_in_order == expected_order
     end
   end
 end

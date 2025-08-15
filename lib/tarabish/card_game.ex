@@ -249,17 +249,19 @@ defmodule Tarabish.CardGame do
         {Map.put(acc_hands, player.id, player_cards), remaining_deck}
       end)
 
-    # Determine the dealer (for now, we'll just pick the north player if exists, otherwise first player)
+    # Determine the dealer - use existing dealer if set, otherwise randomly select one
     dealer =
-      case game_state.seats.north do
-        nil ->
-          case players do
-            [first_player | _] -> first_player.seat
-            [] -> nil
-          end
+      if game_state.dealer do
+        game_state.dealer
+      else
+        case players do
+          [] ->
+            nil
 
-        player ->
-          player.seat
+          player_list ->
+            # Randomly select a player from the list
+            Enum.random(player_list).seat
+        end
       end
 
     # Determine the first bidder (player to the left of the dealer)

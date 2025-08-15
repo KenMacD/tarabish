@@ -39,9 +39,10 @@ defmodule Tarabish.BiddingTest do
 
       # Deal cards
       game_state = CardGame.deal_cards(game_state)
+      first_bidder = game_state.current_bidder
 
-      # First player (east) makes a bid
-      updated_game_state = CardGame.make_bid(game_state, :east, :hearts)
+      # First player makes a bid
+      updated_game_state = CardGame.make_bid(game_state, first_bidder, :hearts)
 
       assert updated_game_state.phase == :dealing_remaining
       assert updated_game_state.trump_suit == :hearts
@@ -57,13 +58,14 @@ defmodule Tarabish.BiddingTest do
       game_state = CardGame.add_player_to_seat(game_state, "player3", "Charlie", :east)
       game_state = CardGame.add_player_to_seat(game_state, "player4", "David", :west)
 
-      # Deal cards - dealer is north, first bidder is east
+      # Deal cards - dealer is randomly selected, first bidder is left of dealer
       game_state = CardGame.deal_cards(game_state)
-      assert game_state.current_bidder == :east
+      first_bidder = game_state.current_bidder
+      second_bidder = CardGame.next_seat(first_bidder)
 
-      # East player passes
-      updated_game_state = CardGame.pass_bid(game_state, :east)
-      assert updated_game_state.current_bidder == :south
+      # First bidder passes
+      updated_game_state = CardGame.pass_bid(game_state, first_bidder)
+      assert updated_game_state.current_bidder == second_bidder
     end
 
     test "dealer is forced to choose when bid reaches them" do
@@ -75,22 +77,26 @@ defmodule Tarabish.BiddingTest do
       game_state = CardGame.add_player_to_seat(game_state, "player3", "Charlie", :east)
       game_state = CardGame.add_player_to_seat(game_state, "player4", "David", :west)
 
-      # Deal cards - dealer is north, first bidder is east
+      # Deal cards - dealer is randomly selected, first bidder is left of dealer
       game_state = CardGame.deal_cards(game_state)
-      assert game_state.dealer == :north
-      assert game_state.current_bidder == :east
+      # Save the dealer and first bidder for later assertions
+      dealer = game_state.dealer
+      first_bidder = game_state.current_bidder
+      expected_second_bidder = CardGame.next_seat(first_bidder)
+      expected_third_bidder = CardGame.next_seat(expected_second_bidder)
+      _expected_fourth_bidder = CardGame.next_seat(expected_third_bidder)
 
       # East player passes
-      game_state = CardGame.pass_bid(game_state, :east)
-      assert game_state.current_bidder == :south
+      game_state = CardGame.pass_bid(game_state, first_bidder)
+      assert game_state.current_bidder == expected_second_bidder
 
       # South player passes
-      game_state = CardGame.pass_bid(game_state, :south)
-      assert game_state.current_bidder == :west
+      game_state = CardGame.pass_bid(game_state, expected_second_bidder)
+      assert game_state.current_bidder == expected_third_bidder
 
-      # West player passes - should go to dealer (north)
-      updated_game_state = CardGame.pass_bid(game_state, :west)
-      assert updated_game_state.current_bidder == :north
+      # West player passes - should go to dealer
+      updated_game_state = CardGame.pass_bid(game_state, expected_third_bidder)
+      assert updated_game_state.current_bidder == dealer
     end
 
     test "cannot bid out of turn" do
@@ -102,9 +108,10 @@ defmodule Tarabish.BiddingTest do
       game_state = CardGame.add_player_to_seat(game_state, "player3", "Charlie", :east)
       game_state = CardGame.add_player_to_seat(game_state, "player4", "David", :west)
 
-      # Deal cards - dealer is north, first bidder is east
+      # Deal cards - dealer is randomly selected, first bidder is left of dealer
       game_state = CardGame.deal_cards(game_state)
-      assert game_state.current_bidder == :east
+      _first_bidder_unused = game_state.current_bidder
+      assert game_state.current_bidder == CardGame.next_seat(game_state.dealer)
 
       # South player tries to bid out of turn - should not change state
       updated_game_state = CardGame.make_bid(game_state, :south, :hearts)

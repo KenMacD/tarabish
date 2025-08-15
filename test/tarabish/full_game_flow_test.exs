@@ -32,11 +32,12 @@ defmodule Tarabish.FullGameFlowTest do
         assert length(hand) == 6
       end
 
-      # The first bidder should be east (left of dealer who is north)
-      assert game_state.current_bidder == :east
+      # The first bidder should be left of the dealer
+      expected_first_bidder = CardGame.next_seat(game_state.dealer)
+      assert game_state.current_bidder == expected_first_bidder
 
-      # East player makes a bid
-      game_state = CardGame.make_bid(game_state, :east, :hearts)
+      # First bidder makes a bid
+      game_state = CardGame.make_bid(game_state, expected_first_bidder, :hearts)
 
       # Game should now be in dealing_remaining phase
       assert game_state.phase == :dealing_remaining

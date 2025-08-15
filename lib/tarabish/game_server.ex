@@ -166,12 +166,6 @@ defmodule Tarabish.GameServer do
   end
 
   @impl true
-  def handle_call(:reset_game, _from, _state) do
-    new_game_state = CardGame.init_game()
-    {:reply, new_game_state, %{game_state: new_game_state}}
-  end
-
-  @impl true
   def handle_info({:DOWN, ref, :process, _pid, _reason}, state) do
     # Check if this is a monitored player
     case Map.get(state.monitored_players, ref) do
