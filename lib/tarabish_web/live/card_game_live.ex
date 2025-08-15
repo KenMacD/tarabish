@@ -72,14 +72,105 @@ defmodule TarabishWeb.CardGameLive do
   end
 
   def render(assigns) do
-    ~H"""
-    <div class="max-w-4xl mx-auto p-4">
-      <h1 class="text-3xl font-bold text-center mb-8">Tarabish Card Game</h1>
+    # If player is seated, rotate the table so their seat is at the bottom
+    rotated_seats =
+      if assigns.player_id do
+        player_seat = get_player_seat(assigns.game_state, assigns.player_id)
+        rotate_seats_for_display(assigns.game_state.seats, player_seat)
+      else
+        # For observers, show north at the top
+        %{
+          top: %{seat: :north, player: assigns.game_state.seats.north},
+          right: %{seat: :east, player: assigns.game_state.seats.east},
+          bottom: %{seat: :south, player: assigns.game_state.seats.south},
+          left: %{seat: :west, player: assigns.game_state.seats.west}
+        }
+      end
 
-      <%= if @player_id do %>
-        <.player_view game_state={@game_state} player_id={@player_id} player_name={@player_name} />
-      <% else %>
-        <.lobby_view game_state={@game_state} selected_seat={@selected_seat} />
+    assigns = assign(assigns, :rotated_seats, rotated_seats)
+
+    ~H"""
+    <div class="fixed inset-0 bg-green-700 overflow-hidden">
+      <div class="absolute inset-0 bg-green-800 rounded-full m-4 shadow-xl border-8 border-amber-800">
+      </div>
+      
+    <!-- Table felt with player positions -->
+      <div class="absolute inset-0 flex flex-col">
+        <!-- Top player -->
+        <div class="flex justify-center pt-4">
+          <.table_player_seat
+            player={@rotated_seats.top.player}
+            seat={@rotated_seats.top.seat}
+            current_player_id={@player_id}
+          />
+        </div>
+
+        <div class="flex flex-1">
+          <!-- Left player -->
+          <div class="flex items-center pl-4">
+            <.table_player_seat
+              player={@rotated_seats.left.player}
+              seat={@rotated_seats.left.seat}
+              current_player_id={@player_id}
+            />
+          </div>
+          
+    <!-- Center game info -->
+          <div class="flex-1 flex flex-col items-center justify-center">
+            <!-- Game phase indicator -->
+            <div class="alert alert-info mb-4">
+              <div>
+                <span class="font-bold">Game Phase:</span>
+                <span class="badge badge-primary">{@game_state.phase}</span>
+              </div>
+            </div>
+
+            <%= if @player_id do %>
+              <.player_view
+                game_state={@game_state}
+                player_id={@player_id}
+                player_name={@player_name}
+              />
+            <% else %>
+              <.lobby_view game_state={@game_state} selected_seat={@selected_seat} />
+            <% end %>
+          </div>
+          
+    <!-- Right player -->
+          <div class="flex items-center pr-4">
+            <.table_player_seat
+              player={@rotated_seats.right.player}
+              seat={@rotated_seats.right.seat}
+              current_player_id={@player_id}
+            />
+          </div>
+        </div>
+        
+    <!-- Bottom player (current player's seat) -->
+        <div class="flex justify-center pb-4">
+          <.table_player_seat
+            player={@rotated_seats.bottom.player}
+            seat={@rotated_seats.bottom.seat}
+            current_player_id={@player_id}
+          />
+        </div>
+      </div>
+      
+    <!-- Player's hand at the bottom -->
+      <%= if @player_id && (@game_state.phase == :dealt or @game_state.phase == :bidding or @game_state.phase == :playing) do %>
+        <div class="absolute bottom-0 left-0 right-0 bg-amber-900 py-4 px-8 border-t-4 border-amber-700">
+          <h3 class="text-xl font-medium mb-2 text-white text-center">Your Hand</h3>
+          <div class="flex flex-wrap gap-2 justify-center">
+            <%= for card <- get_player_hand(@game_state, @player_id) do %>
+              <div class="bg-white text-black rounded p-3 w-16 h-24 flex items-center justify-center border shadow-lg">
+                <div class="text-center">
+                  <div class="font-bold text-lg">{card_display(card)}</div>
+                  <div class="text-xs mt-1">{suit_display(card)}</div>
+                </div>
+              </div>
+            <% end %>
+          </div>
+        </div>
       <% end %>
     </div>
     """
@@ -87,39 +178,18 @@ defmodule TarabishWeb.CardGameLive do
 
   def lobby_view(assigns) do
     ~H"""
-    <div class="bg-base-200 rounded-box p-6">
-      <h2 class="text-2xl font-semibold mb-4">Join Game</h2>
+    <div class="bg-amber-900 rounded-box p-6 shadow-xl border-4 border-amber-700 max-w-2xl w-full">
+      <h2 class="text-2xl font-semibold mb-4 text-center text-white">Join Game</h2>
 
-      <div class="mb-6">
-        <h3 class="text-xl font-medium mb-2">Table Seating</h3>
-        <div class="grid grid-cols-3 gap-4 max-w-md mx-auto">
-          <!-- North seat -->
-          <div class="col-start-2">
-            <.seat_view seat={:north} player={@game_state.seats.north} selected_seat={@selected_seat} />
-          </div>
-          
-    <!-- West seat -->
-          <div class="row-start-2">
-            <.seat_view seat={:west} player={@game_state.seats.west} selected_seat={@selected_seat} />
-          </div>
-          
-    <!-- East seat -->
-          <div class="col-start-3 row-start-2">
-            <.seat_view seat={:east} player={@game_state.seats.east} selected_seat={@selected_seat} />
-          </div>
-          
-    <!-- South seat -->
-          <div class="col-start-2 row-start-3">
-            <.seat_view seat={:south} player={@game_state.seats.south} selected_seat={@selected_seat} />
-          </div>
-        </div>
+      <div class="text-center mb-6">
+        <p class="text-white">Click on an available seat at the table to join the game</p>
       </div>
 
       <%= if @selected_seat do %>
         <form phx-submit="join" class="max-w-md mx-auto">
           <div class="form-control mb-4">
             <label class="label">
-              <span class="label-text">Your Name</span>
+              <span class="label-text text-white">Your Name</span>
             </label>
             <input
               type="text"
@@ -138,14 +208,11 @@ defmodule TarabishWeb.CardGameLive do
           </div>
         </form>
       <% else %>
-        <div class="text-center">
-          <p class="mb-4">Click on an available seat to join the game</p>
-          <%= if CardGame.available_seats(@game_state) == [] do %>
-            <div class="alert alert-info">
-              <span>Game is full. Please wait for a spot to open.</span>
-            </div>
-          <% end %>
-        </div>
+        <%= if CardGame.available_seats(@game_state) == [] do %>
+          <div class="alert alert-info">
+            <span>Game is full. Please wait for a spot to open.</span>
+          </div>
+        <% end %>
       <% end %>
     </div>
     """
@@ -192,49 +259,28 @@ defmodule TarabishWeb.CardGameLive do
 
   def player_view(assigns) do
     ~H"""
-    <div class="bg-base-200 rounded-box p-6">
-      <div class="flex justify-between items-center mb-6">
-        <h2 class="text-2xl font-semibold">Welcome, {@player_name}!</h2>
-        <button phx-click="leave" class="btn btn-ghost">Leave Game</button>
+    <div class="bg-amber-900 rounded-box p-6 shadow-xl border-4 border-amber-700 max-w-2xl w-full">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-2xl font-semibold text-white">Welcome, {@player_name}!</h2>
+        <button phx-click="leave" class="btn btn-ghost text-white">Leave Game</button>
       </div>
 
       <div class="mb-6">
-        <h3 class="text-xl font-medium mb-2">Table Seating</h3>
-        <div class="grid grid-cols-3 gap-4 max-w-md mx-auto">
-          <!-- North seat -->
-          <div class="col-start-2">
-            <.player_seat_view seat={:north} player={@game_state.seats.north} player_id={@player_id} />
+        <h3 class="text-xl font-medium mb-2 text-white">Game Status</h3>
+        <div class="bg-amber-800 rounded-box p-4 text-center">
+          <div class="mb-2">
+            <span class="font-bold text-white">Phase:</span>
+            <span class="badge badge-primary ml-2">{@game_state.phase}</span>
           </div>
-          
-    <!-- West seat -->
-          <div class="row-start-2">
-            <.player_seat_view seat={:west} player={@game_state.seats.west} player_id={@player_id} />
-          </div>
-          
-    <!-- East seat -->
-          <div class="col-start-3 row-start-2">
-            <.player_seat_view seat={:east} player={@game_state.seats.east} player_id={@player_id} />
-          </div>
-          
-    <!-- South seat -->
-          <div class="col-start-2 row-start-3">
-            <.player_seat_view seat={:south} player={@game_state.seats.south} player_id={@player_id} />
-          </div>
-        </div>
-      </div>
-
-      <div class="mb-6">
-        <h3 class="text-xl font-medium mb-2">Game Status</h3>
-        <div class="bg-base-100 rounded-box p-4 text-center">
           <%= if @game_state.phase == :waiting do %>
-            <p>Waiting for all players to be ready...</p>
+            <p class="text-white">Waiting for all players to be ready...</p>
           <% else %>
-            <p>Game in progress</p>
+            <p class="text-white">Game in progress</p>
           <% end %>
         </div>
       </div>
 
-      <div class="flex justify-center">
+      <div class="flex justify-center mb-6">
         <%= if @game_state.phase == :waiting do %>
           <button phx-click="toggle_ready" class="btn btn-primary">
             <%= if player_ready?(@game_state, @player_id) do %>
@@ -246,26 +292,10 @@ defmodule TarabishWeb.CardGameLive do
         <% end %>
       </div>
 
-      <%= if @game_state.phase == :dealt or @game_state.phase == :bidding do %>
-        <div class="mt-8">
-          <h3 class="text-xl font-medium mb-2">Your Hand</h3>
-          <div class="flex flex-wrap gap-2 justify-center">
-            <%= for card <- get_player_hand(@game_state, @player_id) do %>
-              <div class="bg-white text-black rounded p-3 w-16 h-24 flex items-center justify-center border">
-                <div class="text-center">
-                  <div class="font-bold text-lg">{card_display(card)}</div>
-                  <div class="text-xs mt-1">{suit_display(card)}</div>
-                </div>
-              </div>
-            <% end %>
-          </div>
-        </div>
-      <% end %>
-
-      <%= if @game_state.phase == :bidding and @game_state.current_bidder && 
+      <%= if @game_state.phase == :bidding and @game_state.current_bidder &&
             get_player_seat(@game_state, @player_id) == @game_state.current_bidder do %>
-        <div class="mt-8">
-          <h3 class="text-xl font-medium mb-2">Choose Trump Suit</h3>
+        <div class="mt-4 mb-6">
+          <h3 class="text-xl font-medium mb-2 text-white">Choose Trump Suit</h3>
           <div class="flex flex-wrap gap-2 justify-center">
             <button phx-click="make_bid" phx-value-suit="hearts" class="btn btn-primary">
               ♥ Hearts
@@ -289,36 +319,51 @@ defmodule TarabishWeb.CardGameLive do
     """
   end
 
-  def player_seat_view(assigns) do
+  def table_player_seat(assigns) do
     ~H"""
-    <div class={"bg-base-100 rounded-box p-4 flex flex-col items-center #{if @player && @player.id == @player_id, do: "border-2 border-primary", else: ""}"}>
-      <%= if @player do %>
-        <div class="avatar placeholder mb-2">
-          <div class="bg-neutral text-neutral-content rounded-full w-12 h-12 flex items-center justify-center">
-            <span class="text-lg leading-none flex items-center justify-center">
-              {String.at(@player.name, 0)}
-            </span>
+    <%= if @player do %>
+      <div class="bg-amber-800 rounded-lg p-3 shadow-lg min-w-[120px]">
+        <div class="flex flex-col items-center">
+          <div class="avatar placeholder mb-2">
+            <div class="bg-neutral text-neutral-content rounded-full w-10 h-10 flex items-center justify-center">
+              <span class="text-sm leading-none flex items-center justify-center">
+                {String.at(@player.name, 0)}
+              </span>
+            </div>
           </div>
+          <p class="font-medium text-center text-white text-sm truncate max-w-[100px]">
+            {if @player.id == @current_player_id, do: "(You) ", else: ""}{@player.name}
+          </p>
+          <p class="text-xs text-white opacity-70">{String.capitalize(to_string(@seat))} Position</p>
+          <%= if @player.ready do %>
+            <div class="mt-1 badge badge-success badge-xs">Ready</div>
+          <% else %>
+            <div class="mt-1 badge badge-ghost badge-xs">Not Ready</div>
+          <% end %>
         </div>
-        <p class="font-medium text-center">{@player.name}</p>
-        <p class="text-sm opacity-70">{String.capitalize(to_string(@seat))} Seat</p>
-        <%= if @player.ready do %>
-          <div class="mt-2 badge badge-success">Ready</div>
-        <% else %>
-          <div class="mt-2 badge badge-ghost">Not Ready</div>
-        <% end %>
-      <% else %>
-        <div class="avatar placeholder mb-2">
-          <div class="bg-neutral text-neutral-content rounded-full w-12 h-12 flex items-center justify-center">
-            <span class="text-lg leading-none flex items-center justify-center">
-              {String.at(to_string(@seat), 0) |> String.upcase()}
-            </span>
+      </div>
+    <% else %>
+      <!-- Empty seat that can be clicked to join -->
+      <button
+        phx-click="select_seat"
+        phx-value-seat={@seat}
+        class="bg-amber-800 rounded-lg p-3 shadow-lg min-w-[120px] hover:bg-amber-700 transition-colors"
+      >
+        <div class="flex flex-col items-center opacity-70">
+          <div class="avatar placeholder mb-2">
+            <div class="bg-neutral text-neutral-content rounded-full w-10 h-10 flex items-center justify-center">
+              <span class="text-sm leading-none flex items-center justify-center">
+                {String.at(to_string(@seat), 0) |> String.upcase()}
+              </span>
+            </div>
           </div>
+          <p class="font-medium text-center text-white text-sm">
+            {String.capitalize(to_string(@seat))} Position
+          </p>
+          <p class="text-xs text-white">Click to join</p>
         </div>
-        <p class="font-medium">{String.capitalize(to_string(@seat))} Seat</p>
-        <p class="text-sm opacity-70">Available</p>
-      <% end %>
-    </div>
+      </button>
+    <% end %>
     """
   end
 
@@ -361,6 +406,60 @@ defmodule TarabishWeb.CardGameLive do
          end) do
       {seat, _player} -> seat
       nil -> nil
+    end
+  end
+
+  # Make this function public for testing
+  def rotate_seats_for_display(seats, player_seat) do
+    case player_seat do
+      :north ->
+        # Player at north should be at bottom
+        # Display order (clockwise from top): south, west, north, east
+        %{
+          top: %{seat: :south, player: seats.south},
+          right: %{seat: :west, player: seats.west},
+          bottom: %{seat: :north, player: seats.north},
+          left: %{seat: :east, player: seats.east}
+        }
+
+      :east ->
+        # Player at east should be at bottom
+        # Display order (clockwise from top): west, north, east, south
+        %{
+          top: %{seat: :west, player: seats.west},
+          right: %{seat: :north, player: seats.north},
+          bottom: %{seat: :east, player: seats.east},
+          left: %{seat: :south, player: seats.south}
+        }
+
+      :south ->
+        # Player at south should be at bottom
+        # Display order (clockwise from top): north, east, south, west
+        %{
+          top: %{seat: :north, player: seats.north},
+          right: %{seat: :east, player: seats.east},
+          bottom: %{seat: :south, player: seats.south},
+          left: %{seat: :west, player: seats.west}
+        }
+
+      :west ->
+        # Player at west should be at bottom
+        # Display order (clockwise from top): east, north, west, south
+        %{
+          top: %{seat: :east, player: seats.east},
+          right: %{seat: :south, player: seats.south},
+          bottom: %{seat: :west, player: seats.west},
+          left: %{seat: :north, player: seats.north}
+        }
+
+      _ ->
+        # Default positioning
+        %{
+          top: %{seat: :north, player: seats.north},
+          right: %{seat: :east, player: seats.east},
+          bottom: %{seat: :south, player: seats.south},
+          left: %{seat: :west, player: seats.west}
+        }
     end
   end
 

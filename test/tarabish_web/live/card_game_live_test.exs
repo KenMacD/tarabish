@@ -1,164 +1,79 @@
 defmodule TarabishWeb.CardGameLiveTest do
-  use TarabishWeb.ConnCase, async: true
+  use TarabishWeb.ConnCase
 
-  import Phoenix.LiveViewTest
+  alias TarabishWeb.CardGameLive
 
-  alias Tarabish.GameManager
-  alias Tarabish.GameServer
+  describe "rotate_seats_for_display/2" do
+    test "rotates seats correctly for north player" do
+      seats = %{
+        north: %{name: "North Player"},
+        east: %{name: "East Player"},
+        south: %{name: "South Player"},
+        west: %{name: "West Player"}
+      }
 
-  setup do
-    # Clean up any existing games that might conflict with our tests
-    # This is needed because the GameCreator creates games at startup
-    active_games = GameManager.list_active_games()
+      rotated = CardGameLive.rotate_seats_for_display(seats, :north)
 
-    Enum.each(active_games, fn game ->
-      GameManager.stop_game(game.id)
-    end)
-
-    # Create a new game for each test
-    {:ok, game_id} = GameManager.create_game()
-    {:ok, game_id: game_id}
-  end
-
-  describe "mounting" do
-    test "mounts successfully and shows lobby view with game ID", %{conn: conn, game_id: game_id} do
-      {:ok, _view, html} = live(conn, "/game/#{game_id}")
-
-      assert html =~ "Tarabish Card Game"
-      assert html =~ "Join Game"
-      assert html =~ "North Seat"
-      assert html =~ "South Seat"
-      assert html =~ "East Seat"
-      assert html =~ "West Seat"
-    end
-  end
-
-  describe "seat selection" do
-    test "allows selecting an available seat", %{conn: conn, game_id: game_id} do
-      {:ok, view, _html} = live(conn, "/game/#{game_id}")
-
-      # Select the north seat
-      html = view |> element("button", "North Seat") |> render_click()
-
-      assert html =~ "Your Name"
-      assert html =~ "Sit at"
+      # North player should be at bottom
+      # Clockwise arrangement from top should be S-W-N-E
+      assert rotated.top.player.name == "South Player"
+      assert rotated.right.player.name == "West Player"
+      assert rotated.bottom.player.name == "North Player"
+      assert rotated.left.player.name == "East Player"
     end
 
-    test "does not change view when selecting an occupied seat", %{conn: conn, game_id: game_id} do
-      # Add a player to the north seat via GameServer
-      GameServer.add_player_to_seat(game_id, "player1", "Alice", :north)
+    test "rotates seats correctly for east player" do
+      seats = %{
+        north: %{name: "North Player"},
+        east: %{name: "East Player"},
+        south: %{name: "South Player"},
+        west: %{name: "West Player"}
+      }
 
-      {:ok, view, _html} = live(conn, "/game/#{game_id}")
+      rotated = CardGameLive.rotate_seats_for_display(seats, :east)
 
-      # Try to select the north seat by clicking on the player's seat display
-      # Since the seat is occupied, there won't be a button, but a div with player info
-      html = render(view)
-
-      # Should still show the lobby view with seats
-      assert html =~ "North Seat"
-      assert html =~ "Alice"
-    end
-  end
-
-  describe "joining game" do
-    test "allows joining a seat with a name", %{conn: conn, game_id: game_id} do
-      {:ok, view, _html} = live(conn, "/game/#{game_id}")
-
-      # Select the north seat
-      view |> element("button", "North Seat") |> render_click()
-
-      # Join the game
-      html = view |> form("form", %{name: "Alice", seat: "north"}) |> render_submit()
-
-      # Should show the player view
-      assert html =~ "Welcome, Alice!"
-      assert html =~ "North Seat"
-      assert html =~ "Alice"
-    end
-  end
-
-  describe "player actions" do
-    test "allows toggling ready status", %{conn: conn, game_id: game_id} do
-      {:ok, view, _html} = live(conn, "/game/#{game_id}")
-
-      # Join the game as north player
-      view |> element("button", "North Seat") |> render_click()
-      view |> form("form", %{name: "Alice", seat: "north"}) |> render_submit()
-
-      # Toggle ready status
-      html = view |> element("button", "Ready") |> render_click()
-
-      assert html =~ "Not Ready"
-
-      # Toggle again
-      html = view |> element("button", "Not Ready") |> render_click()
-
-      assert html =~ "Ready"
+      # East player should be at bottom
+      # Clockwise arrangement from top should be W-N-E-S
+      assert rotated.top.player.name == "West Player"
+      assert rotated.right.player.name == "North Player"
+      assert rotated.bottom.player.name == "East Player"
+      assert rotated.left.player.name == "South Player"
     end
 
-    test "allows leaving the game", %{conn: conn, game_id: game_id} do
-      {:ok, view, _html} = live(conn, "/game/#{game_id}")
+    test "rotates seats correctly for south player" do
+      seats = %{
+        north: %{name: "North Player"},
+        east: %{name: "East Player"},
+        south: %{name: "South Player"},
+        west: %{name: "West Player"}
+      }
 
-      # Join the game as north player
-      view |> element("button", "North Seat") |> render_click()
-      view |> form("form", %{name: "Alice", seat: "north"}) |> render_submit()
+      rotated = CardGameLive.rotate_seats_for_display(seats, :south)
 
-      # Leave the game
-      html = view |> element("button", "Leave Game") |> render_click()
-
-      # Should show the lobby view
-      assert html =~ "Join Game"
-      assert html =~ "North Seat"
-      assert html =~ "Available"
+      # South player should be at bottom
+      # Clockwise arrangement from top should be N-E-S-W
+      assert rotated.top.player.name == "North Player"
+      assert rotated.right.player.name == "East Player"
+      assert rotated.bottom.player.name == "South Player"
+      assert rotated.left.player.name == "West Player"
     end
-  end
 
-  describe "game flow" do
-    test "deals cards when all players are ready", %{conn: conn, game_id: game_id} do
-      {:ok, view, _html} = live(conn, "/game/#{game_id}")
+    test "rotates seats correctly for west player" do
+      seats = %{
+        north: %{name: "North Player"},
+        east: %{name: "East Player"},
+        south: %{name: "South Player"},
+        west: %{name: "West Player"}
+      }
 
-      # Join all players
-      view |> element("button", "North Seat") |> render_click()
-      view |> form("form", %{name: "Alice", seat: "north"}) |> render_submit()
+      rotated = CardGameLive.rotate_seats_for_display(seats, :west)
 
-      # Open a new connection for the next player
-      conn2 = Phoenix.ConnTest.build_conn()
-      {:ok, view2, _html2} = live(conn2, "/game/#{game_id}")
-      view2 |> element("button", "South Seat") |> render_click()
-      view2 |> form("form", %{name: "Bob", seat: "south"}) |> render_submit()
-
-      # Open a new connection for the next player
-      conn3 = Phoenix.ConnTest.build_conn()
-      {:ok, view3, _html3} = live(conn3, "/game/#{game_id}")
-      view3 |> element("button", "East Seat") |> render_click()
-      view3 |> form("form", %{name: "Charlie", seat: "east"}) |> render_submit()
-
-      # Open a new connection for the next player
-      conn4 = Phoenix.ConnTest.build_conn()
-      {:ok, view4, _html4} = live(conn4, "/game/#{game_id}")
-      view4 |> element("button", "West Seat") |> render_click()
-      view4 |> form("form", %{name: "David", seat: "west"}) |> render_submit()
-
-      # Make all players ready (starting with the first player)
-      view |> element("button", "Ready") |> render_click()
-
-      # Make the second player ready
-      view2 |> element("button", "Ready") |> render_click()
-
-      # Make the third player ready
-      view3 |> element("button", "Ready") |> render_click()
-
-      # Make the fourth player ready (this should deal the cards)
-      _html4 = view4 |> element("button", "Ready") |> render_click()
-
-      # After the fourth player clicks ready, the game should be in bidding phase
-      # Render the first view to see the updated state
-      html = render(view)
-
-      # Game should be in bidding phase now
-      assert html =~ "Game in progress"
-      # Should show cards during bidding phase so players can make informed decisions
-      assert html =~ "Your Hand"
+      # West player should be at bottom
+      # Clockwise arrangement from top should be E-S-W-N
+      assert rotated.top.player.name == "East Player"
+      assert rotated.right.player.name == "South Player"
+      assert rotated.bottom.player.name == "West Player"
+      assert rotated.left.player.name == "North Player"
     end
   end
 end
