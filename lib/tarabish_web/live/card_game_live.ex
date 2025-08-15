@@ -102,6 +102,7 @@ defmodule TarabishWeb.CardGameLive do
             player={@rotated_seats.top.player}
             seat={@rotated_seats.top.seat}
             current_player_id={@player_id}
+            dealer={@game_state.dealer}
           />
         </div>
 
@@ -112,6 +113,7 @@ defmodule TarabishWeb.CardGameLive do
               player={@rotated_seats.left.player}
               seat={@rotated_seats.left.seat}
               current_player_id={@player_id}
+              dealer={@game_state.dealer}
             />
           </div>
           
@@ -142,6 +144,7 @@ defmodule TarabishWeb.CardGameLive do
               player={@rotated_seats.right.player}
               seat={@rotated_seats.right.seat}
               current_player_id={@player_id}
+              dealer={@game_state.dealer}
             />
           </div>
         </div>
@@ -152,6 +155,7 @@ defmodule TarabishWeb.CardGameLive do
             player={@rotated_seats.bottom.player}
             seat={@rotated_seats.bottom.seat}
             current_player_id={@player_id}
+            dealer={@game_state.dealer}
           />
         </div>
       </div>
@@ -322,7 +326,7 @@ defmodule TarabishWeb.CardGameLive do
   def table_player_seat(assigns) do
     ~H"""
     <%= if @player do %>
-      <div class="bg-amber-800 rounded-lg p-3 shadow-lg min-w-[120px]">
+      <div class="bg-amber-800 rounded-lg p-3 shadow-lg min-w-[120px] relative">
         <div class="flex flex-col items-center">
           <div class="avatar placeholder mb-2">
             <div class="bg-neutral text-neutral-content rounded-full w-10 h-10 flex items-center justify-center">
@@ -341,13 +345,18 @@ defmodule TarabishWeb.CardGameLive do
             <div class="mt-1 badge badge-ghost badge-xs">Not Ready</div>
           <% end %>
         </div>
+        <%= if @dealer == @seat do %>
+          <div class="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold border-2 border-white">
+            D
+          </div>
+        <% end %>
       </div>
     <% else %>
       <!-- Empty seat that can be clicked to join -->
       <button
         phx-click="select_seat"
         phx-value-seat={@seat}
-        class="bg-amber-800 rounded-lg p-3 shadow-lg min-w-[120px] hover:bg-amber-700 transition-colors"
+        class="bg-amber-800 rounded-lg p-3 shadow-lg min-w-[120px] hover:bg-amber-700 transition-colors relative"
       >
         <div class="flex flex-col items-center opacity-70">
           <div class="avatar placeholder mb-2">
@@ -362,6 +371,11 @@ defmodule TarabishWeb.CardGameLive do
           </p>
           <p class="text-xs text-white">Click to join</p>
         </div>
+        <%= if @dealer == @seat do %>
+          <div class="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold border-2 border-white">
+            D
+          </div>
+        <% end %>
       </button>
     <% end %>
     """
