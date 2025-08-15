@@ -77,13 +77,11 @@ defmodule Tarabish.GameServerTest do
       GameServer.toggle_player_ready(game_id, "player3")
       game_state = GameServer.toggle_player_ready(game_id, "player4")
 
-      # Game should be dealt now
-      assert game_state.phase == :dealt
+      # Game should be in bidding phase now
+      assert game_state.phase == :bidding
       assert map_size(game_state.hands) == 4
-      # In Tarabish, 12 cards remain as the kitty
-      assert length(game_state.kitty) == 12
-      # The deck should be empty after dealing
-      assert length(game_state.deck) == 0
+      # In Tarabish, 12 cards remain in the deck for later dealing
+      assert length(game_state.deck) == 12
 
       for {_player_id, hand} <- game_state.hands do
         # In Tarabish, each player gets 6 cards initially
@@ -104,8 +102,8 @@ defmodule Tarabish.GameServerTest do
       GameServer.toggle_player_ready(game_id, "player3")
       game_state = GameServer.toggle_player_ready(game_id, "player4")
 
-      # Game should be dealt now
-      assert game_state.phase == :dealt
+      # Game should be in bidding phase now
+      assert game_state.phase == :bidding
 
       # Remove a player
       updated_game_state = GameServer.remove_player(game_id, "player1")
@@ -113,7 +111,7 @@ defmodule Tarabish.GameServerTest do
       # Game should be reset to waiting
       assert updated_game_state.phase == :waiting
       assert updated_game_state.hands == %{}
-      assert updated_game_state.kitty == nil
+      assert length(updated_game_state.deck) == 36
 
       # Players should still be in their seats (except the one who left)
       assert updated_game_state.seats.north == nil

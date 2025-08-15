@@ -151,13 +151,13 @@ defmodule TarabishWeb.CardGameLiveTest do
       # Make the fourth player ready (this should deal the cards)
       _html4 = view4 |> element("button", "Ready") |> render_click()
 
-      # After the fourth player clicks ready, the game should be dealt
+      # After the fourth player clicks ready, the game should be in bidding phase
       # Render the first view to see the updated state
       html = render(view)
 
-      # Game should be dealt now
+      # Game should be in bidding phase now
       assert html =~ "Game in progress"
-      # Should show cards (we can't easily check the exact cards in this test)
+      # Should show cards during bidding phase so players can make informed decisions
       assert html =~ "Your Hand"
     end
   end

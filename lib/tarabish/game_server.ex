@@ -34,6 +34,18 @@ defmodule Tarabish.GameServer do
     GenServer.call(via_tuple(game_id), {:remove_observer, observer_id})
   end
 
+  def make_bid(game_id, seat, suit) do
+    GenServer.call(via_tuple(game_id), {:make_bid, seat, suit})
+  end
+
+  def pass_bid(game_id, seat) do
+    GenServer.call(via_tuple(game_id), {:pass_bid, seat})
+  end
+
+  def deal_remaining(game_id) do
+    GenServer.call(via_tuple(game_id), :deal_remaining)
+  end
+
   def monitor_player(game_id, player_id, pid) do
     GenServer.call(via_tuple(game_id), {:monitor_player, player_id, pid})
   end
@@ -110,6 +122,24 @@ defmodule Tarabish.GameServer do
   @impl true
   def handle_call({:remove_observer, observer_id}, _from, state) do
     updated_game_state = CardGame.remove_observer(state.game_state, observer_id)
+    {:reply, updated_game_state, %{state | game_state: updated_game_state}}
+  end
+
+  @impl true
+  def handle_call({:make_bid, seat, suit}, _from, state) do
+    updated_game_state = CardGame.make_bid(state.game_state, seat, suit)
+    {:reply, updated_game_state, %{state | game_state: updated_game_state}}
+  end
+
+  @impl true
+  def handle_call({:pass_bid, seat}, _from, state) do
+    updated_game_state = CardGame.pass_bid(state.game_state, seat)
+    {:reply, updated_game_state, %{state | game_state: updated_game_state}}
+  end
+
+  @impl true
+  def handle_call(:deal_remaining, _from, state) do
+    updated_game_state = CardGame.deal_remaining(state.game_state)
     {:reply, updated_game_state, %{state | game_state: updated_game_state}}
   end
 

@@ -7,9 +7,12 @@ defmodule Tarabish.CardGame do
     :phase,
     :seats,
     :deck,
-    :kitty,
     :hands,
-    :observers
+    :observers,
+    :trump_suit,
+    :dealer,
+    :current_bidder,
+    :declarer
   ]
 
   defmodule Player do
@@ -39,12 +42,15 @@ defmodule Tarabish.CardGame do
 
   @type seat :: :north | :south | :east | :west
   @type t :: %__MODULE__{
-          phase: :waiting | :dealt,
+          phase: :waiting | :dealt | :bidding | :dealing_remaining | :playing,
           seats: map(),
           deck: list(Card.t()),
-          kitty: list(Card.t()) | nil,
           hands: map(),
-          observers: map()
+          observers: map(),
+          trump_suit: Card.suit() | nil,
+          dealer: seat() | nil,
+          current_bidder: seat() | nil,
+          declarer: seat() | nil
         }
 
   @doc """
@@ -61,9 +67,12 @@ defmodule Tarabish.CardGame do
         west: nil
       },
       deck: create_deck(),
-      kitty: nil,
       hands: %{},
-      observers: %{}
+      observers: %{},
+      trump_suit: nil,
+      dealer: nil,
+      current_bidder: nil,
+      declarer: nil
     }
   end
 
@@ -128,7 +137,19 @@ defmodule Tarabish.CardGame do
       # Remove player from their seat
       updated_seats = Map.put(game_state.seats, seat, nil)
       hands = Map.delete(game_state.hands, player_id)
-      %{game_state | seats: updated_seats, hands: hands}
+
+      # If we're in the bidding or playing phase, reset to waiting
+      # because we can't continue with fewer than 4 players
+      case game_state.phase do
+        :bidding ->
+          reset_to_waiting(%{game_state | seats: updated_seats, hands: hands})
+
+        :playing ->
+          reset_to_waiting(%{game_state | seats: updated_seats, hands: hands})
+
+        _ ->
+          %{game_state | seats: updated_seats, hands: hands}
+      end
     else
       game_state
     end
@@ -228,10 +249,32 @@ defmodule Tarabish.CardGame do
         {Map.put(acc_hands, player.id, player_cards), remaining_deck}
       end)
 
-    # In Tarabish, the remaining 12 cards form the "kitty"
-    # Store the kitty in the game state for later use
-    # Update game state - clear the deck and store the kitty
-    %{game_state | phase: :dealt, hands: hands, deck: [], kitty: remaining_deck}
+    # Determine the dealer (for now, we'll just pick the north player if exists, otherwise first player)
+    dealer =
+      case game_state.seats.north do
+        nil ->
+          case players do
+            [first_player | _] -> first_player.seat
+            [] -> nil
+          end
+
+        player ->
+          player.seat
+      end
+
+    # Determine the first bidder (player to the left of the dealer)
+    current_bidder = next_seat(dealer)
+
+    # In Tarabish, the remaining 12 cards are stored as the deck for later dealing
+    # Update game state - store the remaining cards in the deck field
+    %{
+      game_state
+      | phase: :bidding,
+        hands: hands,
+        deck: remaining_deck,
+        dealer: dealer,
+        current_bidder: current_bidder
+    }
   end
 
   @doc """
@@ -244,7 +287,11 @@ defmodule Tarabish.CardGame do
       game_state
       | phase: :waiting,
         hands: %{},
-        kitty: nil,
+        deck: create_deck(),
+        trump_suit: nil,
+        dealer: nil,
+        current_bidder: nil,
+        declarer: nil,
         seats:
           Enum.into(game_state.seats, %{}, fn {seat, player} ->
             if player do
@@ -263,4 +310,137 @@ defmodule Tarabish.CardGame do
   def get_kitty(game_state) do
     game_state.kitty
   end
+
+  @doc """
+  Player makes a bid (chooses a trump suit).
+  """
+  @spec make_bid(t(), seat(), Card.suit()) :: t()
+  def make_bid(game_state, seat, suit) do
+    # Verify it's the correct player's turn
+    if game_state.current_bidder == seat do
+      # Record who made the bid (the declarer)
+      # Update the game state with the trump suit and move to dealing phase
+      %{
+        game_state
+        | phase: :dealing_remaining,
+          trump_suit: suit,
+          declarer: seat,
+          current_bidder: nil
+      }
+    else
+      # Not this player's turn, return unchanged
+      game_state
+    end
+  end
+
+  @doc """
+  Player passes on bidding.
+  """
+  @spec pass_bid(t(), seat()) :: t()
+  def pass_bid(game_state, seat) do
+    # Verify it's the correct player's turn
+    if game_state.current_bidder == seat do
+      # If the dealer is passing (and they're the current bidder), they're forced to choose
+      if game_state.dealer == seat do
+        # According to the rules, the dealer is forced to choose a trump suit
+        # We'll keep it as the dealer's turn to bid
+        game_state
+      else
+        # Regular player passing
+        next_bidder = next_seat(game_state.current_bidder)
+
+        # If we've reached the dealer, they're forced to choose
+        if next_bidder == game_state.dealer do
+          %{game_state | current_bidder: next_bidder}
+        else
+          %{game_state | current_bidder: next_bidder}
+        end
+      end
+    else
+      # Not this player's turn, return unchanged
+      game_state
+    end
+  end
+
+  @doc """
+  Check if it's a player's turn to bid.
+  """
+  @spec is_players_bid_turn?(t(), seat()) :: boolean()
+  def is_players_bid_turn?(game_state, seat) do
+    game_state.current_bidder == seat
+  end
+
+  @doc """
+  Deal the remaining cards to players.
+  """
+  @spec deal_remaining(t()) :: t()
+  def deal_remaining(game_state) do
+    # Verify we're in the correct phase
+    if game_state.phase == :dealing_remaining do
+      # Deal the remaining cards in groups of 3, starting left of the dealer
+      remaining_cards = game_state.deck
+      players = players_in_order(game_state)
+
+      # Deal 3 cards to each player
+      {updated_hands, _remaining_deck} =
+        Enum.reduce(players, {game_state.hands, remaining_cards}, fn player, {hands, deck} ->
+          if length(deck) >= 3 do
+            {cards_for_player, remaining_deck} = Enum.split(deck, 3)
+            updated_hand = Map.get(hands, player.id, []) ++ cards_for_player
+            {Map.put(hands, player.id, updated_hand), remaining_deck}
+          else
+            {hands, deck}
+          end
+        end)
+
+      # Move to playing phase
+      %{game_state | phase: :playing, hands: updated_hands, deck: []}
+    else
+      # Not in the correct phase, return unchanged
+      game_state
+    end
+  end
+
+  @doc """
+  Get players in seating order, starting left of the dealer.
+  """
+  @spec players_in_order(t()) :: list(Player.t())
+  def players_in_order(game_state) do
+    # Get players in clockwise order starting from the seat left of the dealer
+    first_seat = next_seat(game_state.dealer)
+
+    # Create the order of seats
+    seat_order = [
+      first_seat,
+      next_seat(first_seat),
+      next_seat(next_seat(first_seat)),
+      next_seat(next_seat(next_seat(first_seat)))
+    ]
+
+    # Get players in that order
+    Enum.map(seat_order, fn seat ->
+      game_state.seats[seat]
+    end)
+    |> Enum.filter(&(&1 != nil))
+  end
+
+  @doc """
+  Get the next seat in clockwise order.
+  """
+  @spec next_seat(seat() | nil) :: seat() | nil
+  def next_seat(nil), do: nil
+  def next_seat(:north), do: :east
+  def next_seat(:east), do: :south
+  def next_seat(:south), do: :west
+  def next_seat(:west), do: :north
+
+  @doc """
+  Get the previous seat in counter-clockwise order.
+  """
+  @spec previous_seat(seat() | nil) :: seat() | nil
+  def previous_seat(nil), do: nil
+  def previous_seat(:north), do: :west
+  def previous_seat(:west), do: :south
+  def previous_seat(:south), do: :east
+  def previous_seat(:east), do: :north
 end

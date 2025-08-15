@@ -246,7 +246,7 @@ defmodule TarabishWeb.CardGameLive do
         <% end %>
       </div>
 
-      <%= if @game_state.phase == :dealt do %>
+      <%= if @game_state.phase == :dealt or @game_state.phase == :bidding do %>
         <div class="mt-8">
           <h3 class="text-xl font-medium mb-2">Your Hand</h3>
           <div class="flex flex-wrap gap-2 justify-center">
@@ -258,6 +258,30 @@ defmodule TarabishWeb.CardGameLive do
                 </div>
               </div>
             <% end %>
+          </div>
+        </div>
+      <% end %>
+
+      <%= if @game_state.phase == :bidding and @game_state.current_bidder && 
+            get_player_seat(@game_state, @player_id) == @game_state.current_bidder do %>
+        <div class="mt-8">
+          <h3 class="text-xl font-medium mb-2">Choose Trump Suit</h3>
+          <div class="flex flex-wrap gap-2 justify-center">
+            <button phx-click="make_bid" phx-value-suit="hearts" class="btn btn-primary">
+              ♥ Hearts
+            </button>
+            <button phx-click="make_bid" phx-value-suit="diamonds" class="btn btn-primary">
+              ♦ Diamonds
+            </button>
+            <button phx-click="make_bid" phx-value-suit="clubs" class="btn btn-primary">
+              ♣ Clubs
+            </button>
+            <button phx-click="make_bid" phx-value-suit="spades" class="btn btn-primary">
+              ♠ Spades
+            </button>
+            <button phx-click="pass_bid" class="btn btn-secondary">
+              Pass
+            </button>
           </div>
         </div>
       <% end %>
@@ -328,6 +352,15 @@ defmodule TarabishWeb.CardGameLive do
       :diamonds -> "♦"
       :clubs -> "♣"
       :spades -> "♠"
+    end
+  end
+
+  defp get_player_seat(game_state, player_id) do
+    case Enum.find(game_state.seats, fn {_seat, player} ->
+           player && player.id == player_id
+         end) do
+      {seat, _player} -> seat
+      nil -> nil
     end
   end
 
@@ -404,6 +437,63 @@ defmodule TarabishWeb.CardGameLive do
     })
 
     {:noreply, assign(socket, :game_state, updated_game_state)}
+  end
+
+  def handle_event("make_bid", %{"suit" => suit_str}, socket) do
+    player_id = socket.assigns.player_id
+    game_id = socket.assigns.game_id
+    suit = String.to_existing_atom(suit_str)
+
+    # Get player's seat
+    player_seat = get_player_seat(socket.assigns.game_state, player_id)
+
+    if player_seat do
+      # Make bid via GameServer
+      updated_game_state = GameServer.make_bid(game_id, player_seat, suit)
+
+      # If we're now in the dealing_remaining phase, deal the remaining cards
+      if updated_game_state.phase == :dealing_remaining do
+        updated_game_state = GameServer.deal_remaining(game_id)
+
+        # Broadcast the update to all connected clients for this specific game
+        TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
+          game_state: updated_game_state
+        })
+
+        {:noreply, assign(socket, :game_state, updated_game_state)}
+      else
+        # Broadcast the update to all connected clients for this specific game
+        TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
+          game_state: updated_game_state
+        })
+
+        {:noreply, assign(socket, :game_state, updated_game_state)}
+      end
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("pass_bid", _params, socket) do
+    player_id = socket.assigns.player_id
+    game_id = socket.assigns.game_id
+
+    # Get player's seat
+    player_seat = get_player_seat(socket.assigns.game_state, player_id)
+
+    if player_seat do
+      # Pass bid via GameServer
+      updated_game_state = GameServer.pass_bid(game_id, player_seat)
+
+      # Broadcast the update to all connected clients for this specific game
+      TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
+        game_state: updated_game_state
+      })
+
+      {:noreply, assign(socket, :game_state, updated_game_state)}
+    else
+      {:noreply, socket}
+    end
   end
 
   # Handle broadcast messages
