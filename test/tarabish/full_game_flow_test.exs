@@ -56,5 +56,62 @@ defmodule Tarabish.FullGameFlowTest do
       # The deck should be empty
       assert length(final_game_state.deck) == 0
     end
+
+    test "players can play cards during playing phase" do
+      # Create initial game state
+      game_state = CardGame.init_game()
+
+      # Add all players
+      game_state = CardGame.add_player_to_seat(game_state, "player1", "Alice", :north)
+      game_state = CardGame.add_player_to_seat(game_state, "player2", "Bob", :south)
+      game_state = CardGame.add_player_to_seat(game_state, "player3", "Charlie", :east)
+      game_state = CardGame.add_player_to_seat(game_state, "player4", "David", :west)
+
+      # Make all players ready
+      game_state = CardGame.toggle_player_ready(game_state, "player1")
+      game_state = CardGame.toggle_player_ready(game_state, "player2")
+      game_state = CardGame.toggle_player_ready(game_state, "player3")
+      game_state = CardGame.toggle_player_ready(game_state, "player4")
+
+      # Deal cards
+      game_state = CardGame.deal_cards(game_state)
+
+      # First bidder makes a bid
+      first_bidder = game_state.current_bidder
+      game_state = CardGame.make_bid(game_state, first_bidder, :hearts)
+
+      # Deal the remaining cards
+      game_state = CardGame.deal_remaining(game_state)
+
+      # Game should now be in playing phase
+      assert game_state.phase == :playing
+      assert game_state.current_player != nil
+
+      # Get the current player's ID
+      current_player_id =
+        case game_state.current_player do
+          :north -> "player1"
+          :south -> "player2"
+          :east -> "player3"
+          :west -> "player4"
+        end
+
+      # Get the current player's hand
+      current_player_hand = game_state.hands[current_player_id]
+
+      # Player should have 9 cards
+      assert length(current_player_hand) == 9
+
+      # Play the first card
+      first_card = hd(current_player_hand)
+      game_state = CardGame.play_card(game_state, game_state.current_player, first_card)
+
+      # Trick should now have one card
+      assert length(game_state.trick) == 1
+
+      # Current player should have moved to the next player
+      expected_next_player = CardGame.next_seat(game_state.dealer)
+      assert game_state.current_player != expected_next_player
+    end
   end
 end

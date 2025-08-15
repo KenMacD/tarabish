@@ -54,6 +54,10 @@ defmodule Tarabish.GameServer do
     GenServer.call(via_tuple(game_id), {:monitor_observer, observer_id, pid})
   end
 
+  def play_card(game_id, seat, card) do
+    GenServer.call(via_tuple(game_id), {:play_card, seat, card})
+  end
+
   # Server Callbacks
 
   @impl true
@@ -140,6 +144,18 @@ defmodule Tarabish.GameServer do
   @impl true
   def handle_call(:deal_remaining, _from, state) do
     updated_game_state = CardGame.deal_remaining(state.game_state)
+    {:reply, updated_game_state, %{state | game_state: updated_game_state}}
+  end
+
+  @impl true
+  def handle_call({:play_card, seat, card}, _from, state) do
+    updated_game_state = CardGame.play_card(state.game_state, seat, card)
+
+    # Broadcast the update to all connected clients for this specific game
+    TarabishWeb.Endpoint.broadcast("game:#{state.game_id}", "game_state_updated", %{
+      game_state: updated_game_state
+    })
+
     {:reply, updated_game_state, %{state | game_state: updated_game_state}}
   end
 

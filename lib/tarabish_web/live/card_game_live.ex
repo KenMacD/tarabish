@@ -126,16 +126,23 @@ defmodule TarabishWeb.CardGameLive do
           </div>
           
     <!-- Center game info -->
-          <div class="flex-1 flex flex-col items-center justify-center">
-            <%= if @player_id && @game_state.phase != :playing do %>
-              <.player_view
-                game_state={@game_state}
-                player_id={@player_id}
-                player_name={@player_name}
-              />
-            <% else %>
-              <%= if !@player_id do %>
-                <.lobby_view game_state={@game_state} selected_seat={@selected_seat} />
+          <div class="flex-1 flex flex-col items-center justify-center relative">
+            <!-- Trick cards displayed in a plus pattern -->
+            <%= if @game_state.phase == :playing do %>
+              <.trick_display game_state={@game_state} rotated_seats={@rotated_seats} />
+            <% end %>
+
+            <%= if @game_state.phase != :playing do %>
+              <%= if @player_id && @game_state.phase != :playing do %>
+                <.player_view
+                  game_state={@game_state}
+                  player_id={@player_id}
+                  player_name={@player_name}
+                />
+              <% else %>
+                <%= if !@player_id do %>
+                  <.lobby_view game_state={@game_state} selected_seat={@selected_seat} />
+                <% end %>
               <% end %>
             <% end %>
           </div>
@@ -168,12 +175,28 @@ defmodule TarabishWeb.CardGameLive do
           <h3 class="text-xl font-medium mb-2 text-white text-center">Your Hand</h3>
           <div class="flex flex-wrap gap-2 justify-center">
             <%= for card <- get_player_hand(@game_state, @player_id) do %>
-              <div class="bg-white text-black rounded p-3 w-16 h-24 flex items-center justify-center border shadow-lg">
-                <div class="text-center">
-                  <div class="font-bold text-lg">{card_display(card)}</div>
-                  <div class="text-xs mt-1">{suit_display(card)}</div>
+              <%= if @game_state.phase == :playing && @game_state.current_player == get_player_seat(@game_state, @player_id) do %>
+                <!-- Current player's turn - show clickable cards -->
+                <button
+                  phx-click="play_card"
+                  phx-value-card-suit={card.suit}
+                  phx-value-card-rank={card.rank}
+                  class="bg-white text-black rounded p-3 w-16 h-24 flex items-center justify-center border shadow-lg hover:bg-gray-100 transition-colors"
+                >
+                  <div class="text-center">
+                    <div class="font-bold text-lg">{card_display(card)}</div>
+                    <div class="text-xs mt-1">{suit_display(card)}</div>
+                  </div>
+                </button>
+              <% else %>
+                <!-- Not current player's turn or not playing phase - show non-clickable cards -->
+                <div class="bg-white text-black rounded p-3 w-16 h-24 flex items-center justify-center border shadow-lg">
+                  <div class="text-center">
+                    <div class="font-bold text-lg">{card_display(card)}</div>
+                    <div class="text-xs mt-1">{suit_display(card)}</div>
+                  </div>
                 </div>
-              </div>
+              <% end %>
             <% end %>
           </div>
         </div>
@@ -396,6 +419,75 @@ defmodule TarabishWeb.CardGameLive do
     Map.get(game_state.hands, player_id, [])
   end
 
+  def trick_display(assigns) do
+    ~H"""
+    <!-- Trick cards displayed in a plus pattern -->
+    <div class="relative w-48 h-48">
+      <!-- Top card (north) -->
+      <%= for {seat, card} <- @game_state.trick || [] do %>
+        <%= if seat == @rotated_seats.top.seat do %>
+          <div class="absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white text-black rounded p-2 w-12 h-16 flex flex-col items-center justify-center border shadow">
+            <div class="text-center">
+              <div class="font-bold text-sm">{card_display(card)}</div>
+              <div class="text-xs mt-1">{suit_display(card)}</div>
+            </div>
+          </div>
+        <% end %>
+      <% end %>
+      
+    <!-- Right card (east) -->
+      <%= for {seat, card} <- @game_state.trick || [] do %>
+        <%= if seat == @rotated_seats.right.seat do %>
+          <div class="absolute right-0 top-1/2 transform translate-x-1/2 -translate-y-1/2 bg-white text-black rounded p-2 w-12 h-16 flex flex-col items-center justify-center border shadow">
+            <div class="text-center">
+              <div class="font-bold text-sm">{card_display(card)}</div>
+              <div class="text-xs mt-1">{suit_display(card)}</div>
+            </div>
+          </div>
+        <% end %>
+      <% end %>
+      
+    <!-- Bottom card (south) -->
+      <%= for {seat, card} <- @game_state.trick || [] do %>
+        <%= if seat == @rotated_seats.bottom.seat do %>
+          <div class="absolute bottom-0 left-1/2 transform -translate-x-1/2 translate-y-1/2 bg-white text-black rounded p-2 w-12 h-16 flex flex-col items-center justify-center border shadow">
+            <div class="text-center">
+              <div class="font-bold text-sm">{card_display(card)}</div>
+              <div class="text-xs mt-1">{suit_display(card)}</div>
+            </div>
+          </div>
+        <% end %>
+      <% end %>
+      
+    <!-- Left card (west) -->
+      <%= for {seat, card} <- @game_state.trick || [] do %>
+        <%= if seat == @rotated_seats.left.seat do %>
+          <div class="absolute left-0 top-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white text-black rounded p-2 w-12 h-16 flex flex-col items-center justify-center border shadow">
+            <div class="text-center">
+              <div class="font-bold text-sm">{card_display(card)}</div>
+              <div class="text-xs mt-1">{suit_display(card)}</div>
+            </div>
+          </div>
+        <% end %>
+      <% end %>
+      
+    <!-- Center indicator -->
+      <%= if !@game_state.trick || length(@game_state.trick) == 0 do %>
+        <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-white opacity-50">
+          <div class="text-center">
+            <div class="text-sm">Waiting for cards</div>
+            <div class="text-xs mt-1">
+              Current player: {if @game_state.current_player,
+                do: String.capitalize(to_string(@game_state.current_player)),
+                else: "None"}
+            </div>
+          </div>
+        </div>
+      <% end %>
+    </div>
+    """
+  end
+
   defp card_display(card) do
     case card.rank do
       :ace -> "A"
@@ -599,6 +691,44 @@ defmodule TarabishWeb.CardGameLive do
     if player_seat do
       # Pass bid via GameServer
       updated_game_state = GameServer.pass_bid(game_id, player_seat)
+
+      # Broadcast the update to all connected clients for this specific game
+      TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
+        game_state: updated_game_state
+      })
+
+      {:noreply, assign(socket, :game_state, updated_game_state)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("play_card", %{"card-suit" => suit_str, "card-rank" => rank_str}, socket) do
+    player_id = socket.assigns.player_id
+    game_id = socket.assigns.game_id
+
+    # Get player's seat
+    player_seat = get_player_seat(socket.assigns.game_state, player_id)
+
+    if player_seat do
+      # Convert suit and rank to atoms
+      suit = String.to_existing_atom(suit_str)
+
+      # Convert rank to atom or integer
+      rank =
+        case rank_str do
+          "ace" -> :ace
+          "king" -> :king
+          "queen" -> :queen
+          "jack" -> :jack
+          _ -> String.to_integer(rank_str)
+        end
+
+      # Create card struct
+      card = %Tarabish.CardGame.Card{suit: suit, rank: rank}
+
+      # Play card via GameServer
+      updated_game_state = GameServer.play_card(game_id, player_seat, card)
 
       # Broadcast the update to all connected clients for this specific game
       TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{

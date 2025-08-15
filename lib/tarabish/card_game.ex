@@ -12,7 +12,9 @@ defmodule Tarabish.CardGame do
     :trump_suit,
     :dealer,
     :current_bidder,
-    :declarer
+    :declarer,
+    :current_player,
+    :trick
   ]
 
   defmodule Player do
@@ -50,7 +52,9 @@ defmodule Tarabish.CardGame do
           trump_suit: Card.suit() | nil,
           dealer: seat() | nil,
           current_bidder: seat() | nil,
-          declarer: seat() | nil
+          declarer: seat() | nil,
+          current_player: seat() | nil,
+          trick: list({seat(), Card.t()}) | nil
         }
 
   @doc """
@@ -72,7 +76,9 @@ defmodule Tarabish.CardGame do
       trump_suit: nil,
       dealer: nil,
       current_bidder: nil,
-      declarer: nil
+      declarer: nil,
+      current_player: nil,
+      trick: nil
     }
   end
 
@@ -294,6 +300,8 @@ defmodule Tarabish.CardGame do
         dealer: nil,
         current_bidder: nil,
         declarer: nil,
+        current_player: nil,
+        trick: nil,
         seats:
           Enum.into(game_state.seats, %{}, fn {seat, player} ->
             if player do
@@ -395,12 +403,122 @@ defmodule Tarabish.CardGame do
           end
         end)
 
-      # Move to playing phase
-      %{game_state | phase: :playing, hands: updated_hands, deck: []}
+      # Move to playing phase and set the current player to the player left of the dealer
+      first_player = next_seat(game_state.dealer)
+
+      %{
+        game_state
+        | phase: :playing,
+          hands: updated_hands,
+          deck: [],
+          current_player: first_player,
+          trick: []
+      }
     else
       # Not in the correct phase, return unchanged
       game_state
     end
+  end
+
+  @doc """
+  Play a card during the playing phase.
+  """
+  @spec play_card(t(), seat(), Card.t()) :: t()
+  def play_card(game_state, seat, card) do
+    # Verify we're in the correct phase
+    if game_state.phase == :playing do
+      # Verify it's this player's turn
+      if game_state.current_player == seat do
+        # Get the player's hand
+        player_hand = Map.get(game_state.hands, get_player_id(game_state, seat), [])
+
+        # Verify the player has the card
+        if card in player_hand do
+          # Verify the play is legal (follow suit if possible)
+          if is_legal_play?(game_state, seat, card) do
+            # Remove the card from the player's hand
+            updated_hand = player_hand -- [card]
+
+            updated_hands =
+              Map.put(game_state.hands, get_player_id(game_state, seat), updated_hand)
+
+            # Add the card to the current trick
+            updated_trick = game_state.trick ++ [{seat, card}]
+
+            # If this is the fourth card in the trick, determine the winner
+            # For now, we'll just reset the trick and move to the next player
+            # In a full implementation, we would determine the winner of the trick
+            if length(updated_trick) == 4 do
+              # For now, just reset the trick and move to the next player
+              # In a full implementation, we would determine the winner and set them as the next player
+              next_player = next_seat(game_state.current_player)
+              %{game_state | hands: updated_hands, trick: [], current_player: next_player}
+            else
+              # Move to the next player
+              next_player = next_seat(game_state.current_player)
+
+              %{
+                game_state
+                | hands: updated_hands,
+                  trick: updated_trick,
+                  current_player: next_player
+              }
+            end
+          else
+            # Illegal play, return unchanged
+            game_state
+          end
+        else
+          # Player doesn't have the card, return unchanged
+          game_state
+        end
+      else
+        # Not this player's turn, return unchanged
+        game_state
+      end
+    else
+      # Not in the correct phase, return unchanged
+      game_state
+    end
+  end
+
+  @doc """
+  Check if a card play is legal.
+  """
+  @spec is_legal_play?(t(), seat(), Card.t()) :: boolean()
+  def is_legal_play?(game_state, seat, card) do
+    # If this is the first card of the trick, any card is legal
+    if length(game_state.trick) == 0 do
+      true
+    else
+      # Get the suit of the first card played in the trick (the lead suit)
+      {_, lead_card} = hd(game_state.trick)
+      lead_suit = lead_card.suit
+
+      # Get the player's hand
+      player_hand = Map.get(game_state.hands, get_player_id(game_state, seat), [])
+
+      # Check if the player has cards of the lead suit
+      has_lead_suit = Enum.any?(player_hand, fn c -> c.suit == lead_suit end)
+
+      # If the player has cards of the lead suit, they must follow suit
+      if has_lead_suit do
+        card.suit == lead_suit
+      else
+        # If the player doesn't have the lead suit, any card is legal
+        # In a full implementation, we would also check if they must play a trump
+        true
+      end
+    end
+  end
+
+  @doc """
+  Get a player's ID from their seat.
+  """
+  @spec get_player_id(t(), seat()) :: String.t() | nil
+  def get_player_id(game_state, seat) do
+    player = game_state.seats[seat]
+    if player, do: player.id, else: nil
   end
 
   @doc """
