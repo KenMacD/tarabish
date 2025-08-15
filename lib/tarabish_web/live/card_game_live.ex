@@ -5,7 +5,7 @@ defmodule TarabishWeb.CardGameLive do
   alias Tarabish.GameServer
   alias Tarabish.CardGame
 
-  def mount(%{"game_id" => game_id}, _session, socket) do
+  def mount(%{"game_id" => game_id} = params, _session, socket) do
     # Check if the game exists
     if GameManager.game_exists?(game_id) do
       # Get the current game state from the GameServer
@@ -34,12 +34,22 @@ defmodule TarabishWeb.CardGameLive do
           {nil, game_state}
         end
 
+      # Check for auto-join parameters
+      {player_id, player_name, updated_game_state} =
+        case maybe_auto_join(game_id, params, updated_game_state) do
+          {:ok, player_id, player_name, game_state} ->
+            {player_id, player_name, game_state}
+
+          :error ->
+            {nil, nil, updated_game_state}
+        end
+
       socket =
         socket
         |> assign(:game_id, game_id)
         |> assign(:game_state, updated_game_state)
-        |> assign(:player_id, nil)
-        |> assign(:player_name, nil)
+        |> assign(:player_id, player_id)
+        |> assign(:player_name, player_name)
         |> assign(:selected_seat, nil)
         |> assign(:observer_id, observer_id)
 
@@ -69,6 +79,79 @@ defmodule TarabishWeb.CardGameLive do
         # Default behavior - redirect to the game lobby
         {:ok, push_navigate(socket, to: "/games")}
     end
+  end
+
+  # Check for auto-join parameters and join/ready the player if provided
+  defp maybe_auto_join(game_id, %{"seat" => seat_str, "name" => name} = params, game_state) do
+    # Only allow auto-join in development environment
+    if Mix.env() == :dev do
+      seat = String.to_existing_atom(seat_str)
+
+      # Check if seat is available
+      if CardGame.seat_available?(game_state, seat) do
+        # Generate a player ID
+        player_id = generate_player_id()
+
+        # Add player to game via GameServer
+        updated_game_state = GameServer.add_player_to_seat(game_id, player_id, name, seat)
+
+        # Monitor the player in the GameServer
+        GameServer.monitor_player(game_id, player_id, self())
+
+        # Broadcast the update to all connected clients for this specific game
+        TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
+          game_state: updated_game_state
+        })
+
+        # Auto-ready if requested
+        final_game_state =
+          if Map.get(params, "auto_ready", "false") == "true" do
+            GameServer.toggle_player_ready(game_id, player_id)
+          else
+            updated_game_state
+          end
+
+        # Broadcast the update if we auto-readied
+        if Map.get(params, "auto_ready", "false") == "true" do
+          TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
+            game_state: final_game_state
+          })
+        end
+
+        {:ok, player_id, name, final_game_state}
+      else
+        # Seat is not available, but we might already be in the seat
+        # Check if this player is already in this seat
+        player = game_state.seats[seat]
+
+        if player && player.name == name do
+          # Player is already in this seat, auto-ready if requested
+          final_game_state =
+            if Map.get(params, "auto_ready", "false") == "true" && !player.ready do
+              GameServer.toggle_player_ready(game_id, player.id)
+            else
+              game_state
+            end
+
+          # Broadcast the update if we auto-readied
+          if Map.get(params, "auto_ready", "false") == "true" && !player.ready do
+            TarabishWeb.Endpoint.broadcast("game:#{game_id}", "game_state_updated", %{
+              game_state: final_game_state
+            })
+          end
+
+          {:ok, player.id, name, final_game_state}
+        else
+          :error
+        end
+      end
+    else
+      :error
+    end
+  end
+
+  defp maybe_auto_join(_game_id, _params, _game_state) do
+    :error
   end
 
   def render(assigns) do
