@@ -113,8 +113,9 @@ defmodule Tarabish.BiddingTest do
       _first_bidder_unused = game_state.current_bidder
       assert game_state.current_bidder == CardGame.next_seat(game_state.dealer)
 
-      # South player tries to bid out of turn - should not change state
-      updated_game_state = CardGame.make_bid(game_state, :south, :hearts)
+      # Player to the right of the current bidder tries to bid out of turn - should not change state
+      other_player = CardGame.next_seat(game_state.current_bidder)
+      updated_game_state = CardGame.make_bid(game_state, other_player, :hearts)
       assert updated_game_state == game_state
     end
   end
