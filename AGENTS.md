@@ -326,17 +326,60 @@ And **never** do this:
 - **Never** use `<.form let={f} ...>` in the template, instead **always use `<.form for={@form} ...>`**, then drive all form references from the form assign as in `@form[:field]`. The UI should **always** be driven by a `to_form/2` assigned in the LiveView module that is derived from a changeset
 <!-- phoenix:liveview-end -->
 
+## Animation Guidelines
+
+### DOM Stability for Animations
+- **Card Identifiers**: Each card must have a unique DOM id using pattern: `card-<player_id>-<card_id>`
+- **Element Preservation**: Use `phx-update="ignore"` for animated elements to prevent DOM replacement
+- **Key Assignment**: Assign unique keys to all animated elements using `id` attribute
+
+### Animation Event Flow
+1. LiveView sends `phx:animate-card` event with card details
+2. JavaScript hook captures card element by ID
+3. Animate card to target position (trick center or player pile)
+4. After animation completes, update DOM via LiveView stream
+
+### Performance Considerations
+- Use CSS transitions instead of JavaScript animations
+- Throttle rapid animation events
+- Implement Phoenix streams for large collections
+- Avoid full game_state broadcasts during animations
+
 ## Card Game Implementation Details
 
 ### Game State Management
 
-The Tarabish card game implementation uses a structured approach to manage game state:
+1. **Game State Structure**: The `Tarabish.CardGame` module maintains the game state with fields for:
+   - `phase`: Current game phase (:waiting, :dealt, :bidding, :dealing_remaining, :playing)
+   - `seats`: Map of players at each seat (north, south, east, west)
+   - `deck`: Current deck of cards
+   - `hands`: Map of player hands
+   - `observers`: Map of observers
+   - `trump_suit`: Current trump suit
+   - `dealer`: Current dealer seat
+   - `current_bidder`: Current bidder seat
+   - `declarer`: Player who declared trump
+   - `current_player`: Current player during playing phase
+   - `trick`: Cards played in the current trick
 
-1. **Game State Structure**: The game state is maintained in the `Tarabish.CardGame` module with fields for tracking all aspects of the game including phase, seats, deck, hands, trump suit, dealer, current bidder, declarer, current player, and trick.
+2. **Dealer Rotation**: The dealer is randomly selected for the first round and should rotate clockwise for subsequent rounds.
 
-2. **Game Phases**: The game transitions through multiple phases (:waiting, :dealt, :bidding, :dealing_remaining, :playing) with specific logic for each phase.
+3. **Game Phases**: The game transitions through multiple phases:
+   - :waiting (players join and get ready)
+   - :dealt (cards are dealt)
+   - :bidding (players bid for trump suit)
+   - :dealing_remaining (dealer picks up remaining cards)
+   - :playing (cards are played)
 
-3. **Player Turns**: During the playing phase, the `current_player` field tracks which player's turn it is, and the `trick` field tracks cards played in the current trick.
+### Card Playing Implementation
+
+1. **Playing Cards**: During the :playing phase, players can play cards from their hand when it's their turn.
+
+2. **Trick Management**: Cards played during a trick are stored in the `trick` field as a list of {seat, card} tuples.
+
+3. **Turn Management**: The `current_player` field tracks which player's turn it is during the playing phase.
+
+4. **Legal Plays**: The game validates that players follow suit when possible and that only the current player can play a card.
 
 ### UI Implementation
 
@@ -350,7 +393,12 @@ The Tarabish card game implementation uses a structured approach to manage game 
 
 ### Testing
 
-1. **Comprehensive Test Coverage**: The project includes extensive tests for all game logic, including card dealing, bidding mechanics, dealer rotation, card playing, and game phase transitions.
+1. **Comprehensive Test Coverage**: The project includes extensive tests for all game logic, including:
+   - Card dealing
+   - Bidding mechanics
+   - Dealer rotation
+   - Card playing
+   - Game phase transitions
 
 2. **Flexible Test Assertions**: Tests are written to be flexible with random dealer selection rather than assuming specific dealer positions.
 
@@ -360,6 +408,38 @@ When implementing new features or fixing bugs in the card game implementation, a
 - Legal plays are validated
 - UI updates are properly broadcast to all connected clients
 - Tests are added or updated to cover the new functionality
+
+### Animation Architecture
+
+#### Client-Side Components
+1. **Card Animation Hook** (assets/js/hooks.js)
+   - Listens for `phx:animate-card` events
+   - Moves cards using CSS transitions
+   - Handles animation completion callbacks
+
+2. **DOM ID Scheme**
+   - Player hands: `card-<player_id>-<card_id>`
+   - Trick positions: `trick-<seat_position>`
+
+#### Server-Side Changes
+1. **Card Struct Enhancement**
+   - Add `id` field to Card struct
+   - Generate UUID during card creation
+
+2. **Targeted Events**
+   - Replace full game_state broadcasts with:
+     * `:card_played` - card ID, player ID, target position
+     * `:trick_updated` - stream ID trick cards
+     * `:animation_complete` - signal to update DOM
+
+3. **Stream-Based Trick Management**
+   - Use `stream(socket, :trick_cards, cards)`
+   - Reset stream on new trick
+
+#### Performance Optimization
+- **Minimal Payloads**: Events carry only essential data
+- **DOM Stability**: Preserve elements during animations
+- **Efficient Updates**: Use streams for trick cards instead of full re-renders
 
 ### Important Notes for Agents
 
