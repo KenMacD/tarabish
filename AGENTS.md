@@ -329,7 +329,7 @@ And **never** do this:
 ## Animation Guidelines
 
 ### DOM Stability for Animations
-- **Card Identifiers**: Each card must have a unique DOM id using pattern: `card-<player_id>-<card_id>`
+- **Card Identifiers**: Each card must have a unique DOM id using pattern: `card-<card_id>`
 - **Element Preservation**: Use `phx-update="ignore"` for animated elements to prevent DOM replacement
 - **Key Assignment**: Assign unique keys to all animated elements using `id` attribute
 
@@ -418,7 +418,7 @@ When implementing new features or fixing bugs in the card game implementation, a
    - Handles animation completion callbacks
 
 2. **DOM ID Scheme**
-   - Player hands: `card-<player_id>-<card_id>`
+   - Player hands: `card-<card_id>`
    - Trick positions: `trick-<seat_position>`
 
 #### Server-Side Changes
