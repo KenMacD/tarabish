@@ -11,6 +11,12 @@ format:
 test:
 	mix test
 
+open-tabs:
+        firefox 'http://localhost:4000/game/game-1?seat=north&name=Alice&auto_ready=true'
+        firefox 'http://localhost:4000/game/game-1?seat=east&name=Bob&auto_ready=true'
+        firefox 'http://localhost:4000/game/game-1?seat=south&name=Charlie&auto_ready=true'
+        firefox 'http://localhost:4000/game/game-1?seat=west&name=David&auto_ready=true'
+
 deps-outdated:
 	mix "hex.outdated"
 
