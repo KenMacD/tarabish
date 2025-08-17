@@ -22,20 +22,6 @@ defmodule Tarabish.CardGame do
 
   @type seat :: :north | :south | :east | :west
 
-  defmodule Player do
-    @moduledoc """
-    Represents a player in the card game.
-    """
-    defstruct [:id, :name, :ready, :seat]
-
-    @type t :: %__MODULE__{
-            id: String.t(),
-            name: String.t(),
-            ready: boolean(),
-            seat: Tarabish.CardGame.seat()
-          }
-  end
-
   defmodule Card do
     @moduledoc """
     Represents a playing card.

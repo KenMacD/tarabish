@@ -122,10 +122,10 @@ defmodule Tarabish.GameFlowTest do
     %CardGame{
       phase: :playing,
       seats: %{
-        north: %CardGame.Player{id: "player1", name: "Alice", ready: true, seat: :north},
-        south: %CardGame.Player{id: "player2", name: "Bob", ready: true, seat: :south},
-        east: %CardGame.Player{id: "player3", name: "Charlie", ready: true, seat: :east},
-        west: %CardGame.Player{id: "player4", name: "David", ready: true, seat: :west}
+        north: %Player{id: "player1", name: "Alice", ready: true, seat: :north},
+        south: %Player{id: "player2", name: "Bob", ready: true, seat: :south},
+        east: %Player{id: "player3", name: "Charlie", ready: true, seat: :east},
+        west: %Player{id: "player4", name: "David", ready: true, seat: :west}
       },
       deck: [],
       hands: %{
