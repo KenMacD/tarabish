@@ -532,7 +532,7 @@ defmodule TarabishWeb.CardGameLive do
         end
 
       # Create card struct
-      card = %Tarabish.CardGame.Card{suit: suit, rank: rank}
+      card = %Card{suit: suit, rank: rank}
 
       # Play card via GameServer
       updated_game_state = GameServer.play_card(game_id, player_seat, card)

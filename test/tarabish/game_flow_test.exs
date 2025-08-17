@@ -129,10 +129,10 @@ defmodule Tarabish.GameFlowTest do
       },
       deck: [],
       hands: %{
-        "player1" => [%CardGame.Card{suit: :hearts, rank: :jack}],
-        "player2" => [%CardGame.Card{suit: :hearts, rank: 9}],
-        "player3" => [%CardGame.Card{suit: :hearts, rank: :ace}],
-        "player4" => [%CardGame.Card{suit: :hearts, rank: 10}]
+        "player1" => [%Card{suit: :hearts, rank: :jack}],
+        "player2" => [%Card{suit: :hearts, rank: 9}],
+        "player3" => [%Card{suit: :hearts, rank: :ace}],
+        "player4" => [%Card{suit: :hearts, rank: 10}]
       },
       observers: %{},
       trump_suit: :spades,

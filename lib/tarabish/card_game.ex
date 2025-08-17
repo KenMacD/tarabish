@@ -22,17 +22,6 @@ defmodule Tarabish.CardGame do
 
   @type seat :: :north | :south | :east | :west
 
-  defmodule Card do
-    @moduledoc """
-    Represents a playing card.
-    """
-    defstruct [:suit, :rank]
-
-    @type suit :: :hearts | :diamonds | :clubs | :spades
-    @type rank :: :ace | 2..10 | :jack | :queen | :king
-    @type t :: %__MODULE__{suit: suit(), rank: rank()}
-  end
-
   @type t :: %__MODULE__{
           phase: :waiting | :dealt | :bidding | :dealing_remaining | :playing | :game_over,
           seats: map(),

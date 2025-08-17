@@ -8,13 +8,13 @@ defmodule Tarabish.ScoringTest do
       game_state = create_test_game_state(:hearts)
 
       # Test trump card values
-      jack_hearts = %CardGame.Card{suit: :hearts, rank: :jack}
-      nine_hearts = %CardGame.Card{suit: :hearts, rank: 9}
-      ace_hearts = %CardGame.Card{suit: :hearts, rank: :ace}
-      ten_hearts = %CardGame.Card{suit: :hearts, rank: 10}
-      king_hearts = %CardGame.Card{suit: :hearts, rank: :king}
-      queen_hearts = %CardGame.Card{suit: :hearts, rank: :queen}
-      eight_hearts = %CardGame.Card{suit: :hearts, rank: 8}
+      jack_hearts = %Card{suit: :hearts, rank: :jack}
+      nine_hearts = %Card{suit: :hearts, rank: 9}
+      ace_hearts = %Card{suit: :hearts, rank: :ace}
+      ten_hearts = %Card{suit: :hearts, rank: 10}
+      king_hearts = %Card{suit: :hearts, rank: :king}
+      queen_hearts = %Card{suit: :hearts, rank: :queen}
+      eight_hearts = %Card{suit: :hearts, rank: 8}
 
       assert CardGame.card_value(game_state, jack_hearts, :hearts) == 20
       assert CardGame.card_value(game_state, nine_hearts, :hearts) == 14
@@ -29,12 +29,12 @@ defmodule Tarabish.ScoringTest do
       game_state = create_test_game_state(:spades)
 
       # Test non-trump card values
-      ace_hearts = %CardGame.Card{suit: :hearts, rank: :ace}
-      ten_hearts = %CardGame.Card{suit: :hearts, rank: 10}
-      king_hearts = %CardGame.Card{suit: :hearts, rank: :king}
-      queen_hearts = %CardGame.Card{suit: :hearts, rank: :queen}
-      jack_hearts = %CardGame.Card{suit: :hearts, rank: :jack}
-      nine_hearts = %CardGame.Card{suit: :hearts, rank: 9}
+      ace_hearts = %Card{suit: :hearts, rank: :ace}
+      ten_hearts = %Card{suit: :hearts, rank: 10}
+      king_hearts = %Card{suit: :hearts, rank: :king}
+      queen_hearts = %Card{suit: :hearts, rank: :queen}
+      jack_hearts = %Card{suit: :hearts, rank: :jack}
+      nine_hearts = %Card{suit: :hearts, rank: 9}
 
       assert CardGame.card_value(game_state, ace_hearts, :spades) == 11
       assert CardGame.card_value(game_state, ten_hearts, :spades) == 10
@@ -57,13 +57,13 @@ defmodule Tarabish.ScoringTest do
           # North won a trick with valuable cards
           [
             # 20 points
-            {:north, %CardGame.Card{suit: :hearts, rank: :jack}},
+            {:north, %Card{suit: :hearts, rank: :jack}},
             # 0 points
-            {:east, %CardGame.Card{suit: :spades, rank: 8}},
+            {:east, %Card{suit: :spades, rank: 8}},
             # 0 points
-            {:south, %CardGame.Card{suit: :diamonds, rank: 8}},
+            {:south, %Card{suit: :diamonds, rank: 8}},
             # 0 points
-            {:west, %CardGame.Card{suit: :clubs, rank: 8}}
+            {:west, %Card{suit: :clubs, rank: 8}}
           ]
         ],
         south: [],
@@ -71,13 +71,13 @@ defmodule Tarabish.ScoringTest do
           # East won a trick with valuable cards
           [
             # 0 points
-            {:north, %CardGame.Card{suit: :spades, rank: 8}},
+            {:north, %Card{suit: :spades, rank: 8}},
             # 14 points
-            {:east, %CardGame.Card{suit: :hearts, rank: 9}},
+            {:east, %Card{suit: :hearts, rank: 9}},
             # 0 points
-            {:south, %CardGame.Card{suit: :diamonds, rank: 8}},
+            {:south, %Card{suit: :diamonds, rank: 8}},
             # 0 points
-            {:west, %CardGame.Card{suit: :clubs, rank: 8}}
+            {:west, %Card{suit: :clubs, rank: 8}}
           ]
         ],
         west: []
@@ -104,13 +104,13 @@ defmodule Tarabish.ScoringTest do
           # North won a trick with low-value cards
           [
             # 0 points (non-trump)
-            {:north, %CardGame.Card{suit: :spades, rank: 8}},
+            {:north, %Card{suit: :spades, rank: 8}},
             # 0 points (non-trump)
-            {:east, %CardGame.Card{suit: :spades, rank: 9}},
+            {:east, %Card{suit: :spades, rank: 9}},
             # 0 points (non-trump)
-            {:south, %CardGame.Card{suit: :spades, rank: 10}},
+            {:south, %Card{suit: :spades, rank: 10}},
             # 2 points (non-trump)
-            {:west, %CardGame.Card{suit: :spades, rank: :jack}}
+            {:west, %Card{suit: :spades, rank: :jack}}
           ]
         ],
         south: [],
@@ -118,13 +118,13 @@ defmodule Tarabish.ScoringTest do
           # East won a trick with high-value trump cards
           [
             # 20 points (trump)
-            {:north, %CardGame.Card{suit: :hearts, rank: :jack}},
+            {:north, %Card{suit: :hearts, rank: :jack}},
             # 14 points (trump)
-            {:east, %CardGame.Card{suit: :hearts, rank: 9}},
+            {:east, %Card{suit: :hearts, rank: 9}},
             # 11 points (trump)
-            {:south, %CardGame.Card{suit: :hearts, rank: :ace}},
+            {:south, %Card{suit: :hearts, rank: :ace}},
             # 10 points (trump)
-            {:west, %CardGame.Card{suit: :hearts, rank: 10}}
+            {:west, %Card{suit: :hearts, rank: 10}}
           ]
         ],
         west: []

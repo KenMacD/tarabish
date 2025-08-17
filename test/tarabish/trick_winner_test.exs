@@ -10,13 +10,13 @@ defmodule Tarabish.TrickWinnerTest do
       # Create a trick with trump cards
       trick = [
         # 20 points
-        {:north, %CardGame.Card{suit: :hearts, rank: :jack}},
+        {:north, %Card{suit: :hearts, rank: :jack}},
         # 14 points
-        {:east, %CardGame.Card{suit: :hearts, rank: 9}},
+        {:east, %Card{suit: :hearts, rank: 9}},
         # 11 points
-        {:south, %CardGame.Card{suit: :hearts, rank: :ace}},
+        {:south, %Card{suit: :hearts, rank: :ace}},
         # 10 points
-        {:west, %CardGame.Card{suit: :hearts, rank: 10}}
+        {:west, %Card{suit: :hearts, rank: 10}}
       ]
 
       # Jack of trump should win
@@ -30,13 +30,13 @@ defmodule Tarabish.TrickWinnerTest do
       # Create a trick with no trump cards, lead suit is hearts
       trick = [
         # 11 points
-        {:north, %CardGame.Card{suit: :hearts, rank: :ace}},
+        {:north, %Card{suit: :hearts, rank: :ace}},
         # 10 points
-        {:east, %CardGame.Card{suit: :hearts, rank: 10}},
+        {:east, %Card{suit: :hearts, rank: 10}},
         # 4 points
-        {:south, %CardGame.Card{suit: :hearts, rank: :king}},
+        {:south, %Card{suit: :hearts, rank: :king}},
         # 3 points
-        {:west, %CardGame.Card{suit: :hearts, rank: :queen}}
+        {:west, %Card{suit: :hearts, rank: :queen}}
       ]
 
       # Ace of hearts should win
@@ -50,13 +50,13 @@ defmodule Tarabish.TrickWinnerTest do
       # Create a trick with mixed trump and non-trump
       trick = [
         # Non-trump
-        {:north, %CardGame.Card{suit: :hearts, rank: :ace}},
+        {:north, %Card{suit: :hearts, rank: :ace}},
         # Trump - should win
-        {:east, %CardGame.Card{suit: :spades, rank: :jack}},
+        {:east, %Card{suit: :spades, rank: :jack}},
         # Non-trump
-        {:south, %CardGame.Card{suit: :hearts, rank: :king}},
+        {:south, %Card{suit: :hearts, rank: :king}},
         # Non-trump
-        {:west, %CardGame.Card{suit: :hearts, rank: :queen}}
+        {:west, %Card{suit: :hearts, rank: :queen}}
       ]
 
       # Jack of spades (trump) should win
@@ -70,13 +70,13 @@ defmodule Tarabish.TrickWinnerTest do
       # Create a trick where lead suit is hearts
       trick = [
         # Lead suit - should win
-        {:north, %CardGame.Card{suit: :hearts, rank: :ace}},
+        {:north, %Card{suit: :hearts, rank: :ace}},
         # Off-suit
-        {:east, %CardGame.Card{suit: :diamonds, rank: :ace}},
+        {:east, %Card{suit: :diamonds, rank: :ace}},
         # Lead suit
-        {:south, %CardGame.Card{suit: :hearts, rank: 10}},
+        {:south, %Card{suit: :hearts, rank: 10}},
         # Off-suit
-        {:west, %CardGame.Card{suit: :clubs, rank: :ace}}
+        {:west, %Card{suit: :clubs, rank: :ace}}
       ]
 
       # Ace of hearts (lead suit) should win
