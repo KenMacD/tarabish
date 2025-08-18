@@ -52,29 +52,37 @@ custom classes must fully style the input
 
   **Never do this (invalid)**:
 
-      i = 0
-      mylist = ["blue", "green"]
-      mylist[i]
+```elixir
+i = 0
+mylist = ["blue", "green"]
+mylist[i]
+```
 
   Instead, **always** use `Enum.at`, pattern matching, or `List` for index based list access, ie:
 
-      i = 0
-      mylist = ["blue", "green"]
-      Enum.at(mylist, i)
+```elixir
+i = 0
+mylist = ["blue", "green"]
+Enum.at(mylist, i)
+```
 
 - Elixir variables are immutable, but can be rebound, so for block expressions like `if`, `case`, `cond`, etc
   you *must* bind the result of the expression to a variable if you want to use it and you CANNOT rebind the result inside the expression, ie:
 
-      # INVALID: we are rebinding inside the `if` and the result never gets assigned
-      if connected?(socket) do
-        socket = assign(socket, :val, val)
-      end
+```elixir
+# INVALID: we are rebinding inside the `if` and the result never gets assigned
+if connected?(socket) do
+  socket = assign(socket, :val, val)
+end
+```
 
-      # VALID: we rebind the result of the `if` to a new variable
-      socket =
-        if connected?(socket) do
-          assign(socket, :val, val)
-        end
+```elixir
+# VALID: we rebind the result of the `if` to a new variable
+socket =
+  if connected?(socket) do
+    assign(socket, :val, val)
+  end
+```
 
 - **Never** nest multiple modules in the same file as it can cause cyclic dependencies and compilation errors
 - **Never** use map access syntax (`changeset[:field]`) on structs as they do not implement the Access behaviour by default. For regular structs, you **must** access the fields directly, such as `my_struct.field` or use higher level APIs that are available on the struct if they exist, `Ecto.Changeset.get_field/2` for changesets
@@ -97,11 +105,13 @@ custom classes must fully style the input
 
 - You **never** need to create your own `alias` for route definitions! The `scope` provides the alias, ie:
 
-      scope "/admin", AppWeb.Admin do
-        pipe_through :browser
+```elixir
+scope "/admin", AppWeb.Admin do
+  pipe_through :browser
 
-        live "/users", UserLive, :index
-      end
+  live "/users", UserLive, :index
+end
+```
 
   the UserLive route would point to the `AppWeb.Admin.UserLive` module
 
@@ -130,49 +140,59 @@ custom classes must fully style the input
 
   **Never do this (invalid)**:
 
-      <%= if condition do %>
-        ...
-      <% else if other_condition %>
-        ...
-      <% end %>
+```html
+<%= if condition do %>
+  ...
+<% else if other_condition %>
+  ...
+<% end %>
+```
 
   Instead **always** do this:
 
-      <%= cond do %>
-        <% condition -> %>
-          ...
-        <% condition2 -> %>
-          ...
-        <% true -> %>
-          ...
-      <% end %>
+```html
+<%= cond do %>
+  <% condition -> %>
+    ...
+  <% condition2 -> %>
+    ...
+  <% true -> %>
+    ...
+<% end %>
+```
 
 - HEEx require special tag annotation if you want to insert literal curly's like `{` or `}`. If you want to show a textual code snippet on the page in a `<pre>` or `<code>` block you *must* annotate the parent tag with `phx-no-curly-interpolation`:
 
-      <code phx-no-curly-interpolation>
-        let obj = {key: "val"}
-      </code>
+```html
+<code phx-no-curly-interpolation>
+  let obj = {key: "val"}
+</code>
+```
 
   Within `phx-no-curly-interpolation` annotated tags, you can use `{` and `}` without escaping them, and dynamic Elixir expressions can still be used with `<%= ... %>` syntax
 
 - HEEx class attrs support lists, but you must **always** use list `[...]` syntax. You can use the class list syntax to conditionally add classes, **always do this for multiple class values**:
 
-      <a class={[
-        "px-2 text-white",
-        @some_flag && "py-5",
-        if(@other_condition, do: "border-red-500", else: "border-blue-100"),
-        ...
-      ]}>Text</a>
+```html
+<a class={[
+  "px-2 text-white",
+  @some_flag && "py-5",
+  if(@other_condition, do: "border-red-500", else: "border-blue-100"),
+  ...
+]}>Text</a>
+```
 
   and **always** wrap `if`'s inside `{...}` expressions with parens, like done above (`if(@other_condition, do: "...", else: "...")`)
 
   and **never** do this, since it's invalid (note the missing `[` and `]`):
 
-      <a class={
-        "px-2 text-white",
-        @some_flag && "py-5"
-      }> ...
-      => Raises compile syntax error on invalid HEEx attr syntax
+```html
+<a class={
+  "px-2 text-white",
+  @some_flag && "py-5"
+}> ...
+=> Raises compile syntax error on invalid HEEx attr syntax
+```
 
 - **Never** use `<% Enum.each %>` or non-for comprehensions for generating template content, instead **always** use `<%= for item <- @collection do %>`
 - HEEx HTML comments use `<%!-- comment --%>`. **Always** use the HEEx HTML comment syntax for template comments (`<%!-- comment --%>`)
@@ -180,20 +200,24 @@ custom classes must fully style the input
 
   **Always** do this:
 
-      <div id={@id}>
-        {@my_assign}
-        <%= if @some_block_condition do %>
-          {@another_assign}
-        <% end %>
-      </div>
+```html
+<div id={@id}>
+  {@my_assign}
+  <%= if @some_block_condition do %>
+    {@another_assign}
+  <% end %>
+</div>
+```
 
   and **Never** do this – the program will terminate with a syntax error:
 
-      <%!-- THIS IS INVALID NEVER EVER DO THIS --%>
-      <div id="<%= @invalid_interpolation %>">
-        {if @invalid_block_construct do}
-        {end}
-      </div>
+```html
+<%!-- THIS IS INVALID NEVER EVER DO THIS --%>
+<div id="<%= @invalid_interpolation %>">
+  {if @invalid_block_construct do}
+  {end}
+</div>
+```
 <!-- phoenix:html-end -->
 <!-- phoenix:liveview-start -->
 ## Phoenix LiveView guidelines
@@ -214,33 +238,39 @@ custom classes must fully style the input
 
 - When using the `stream/3` interfaces in the LiveView, the LiveView template must 1) always set `phx-update="stream"` on the parent element, with a DOM id on the parent element like `id="messages"` and 2) consume the `@streams.stream_name` collection and use the id as the DOM id for each child. For a call like `stream(socket, :messages, [new_msg])` in the LiveView, the template would be:
 
-      <div id="messages" phx-update="stream">
-        <div :for={{id, msg} <- @streams.messages} id={id}>
-          {msg.text}
-        </div>
-      </div>
+```html
+<div id="messages" phx-update="stream">
+  <div :for={{id, msg} <- @streams.messages} id={id}>
+    {msg.text}
+  </div>
+</div>
+```
 
 - LiveView streams are *not* enumerable, so you cannot use `Enum.filter/2` or `Enum.reject/2` on them. Instead, if you want to filter, prune, or refresh a list of items on the UI, you **must refetch the data and re-stream the entire stream collection, passing reset: true**:
 
-      def handle_event("filter", %{"filter" => filter}, socket) do
-        # re-fetch the messages based on the filter
-        messages = list_messages(filter)
+```elixir
+def handle_event("filter", %{"filter" => filter}, socket) do
+  # re-fetch the messages based on the filter
+  messages = list_messages(filter)
 
-        {:noreply,
-        socket
-        |> assign(:messages_empty?, messages == [])
-        # reset the stream with the new messages
-        |> stream(:messages, messages, reset: true)}
-      end
+  {:noreply,
+  socket
+  |> assign(:messages_empty?, messages == [])
+  # reset the stream with the new messages
+  |> stream(:messages, messages, reset: true)}
+end
+```
 
 - LiveView streams *do not support counting or empty states*. If you need to display a count, you must track it using a separate assign. For empty states, you can use Tailwind classes:
 
-      <div id="tasks" phx-update="stream">
-        <div class="hidden only:block">No tasks yet</div>
-        <div :for={{id, task} <- @stream.tasks} id={id}>
-          {task.name}
-        </div>
-      </div>
+```html
+<div id="tasks" phx-update="stream">
+  <div class="hidden only:block">No tasks yet</div>
+  <div :for={{id, task} <- @stream.tasks} id={id}>
+    {task.name}
+  </div>
+</div>
+```
 
   The above only works if the empty state is the only HTML block alongside the stream for-comprehension.
 
@@ -258,10 +288,12 @@ custom classes must fully style the input
 - Be aware that `Phoenix.Component` functions like `<.form>` might produce different HTML than expected. Test against the output HTML structure, not your mental model of what you expect it to be
 - When facing test failures with element selectors, add debug statements to print the actual HTML, but use `LazyHTML` selectors to limit the output, ie:
 
-      html = render(view)
-      document = LazyHTML.from_fragment(html)
-      matches = LazyHTML.filter(document, "your-complex-selector")
-      IO.inspect(matches, label: "Matches")
+```elixir
+html = render(view)
+document = LazyHTML.from_fragment(html)
+matches = LazyHTML.filter(document, "your-complex-selector")
+IO.inspect(matches, label: "Matches")
+```
 
 ### Form handling
 
@@ -269,40 +301,50 @@ custom classes must fully style the input
 
 If you want to create a form based on `handle_event` params:
 
-    def handle_event("submitted", params, socket) do
-      {:noreply, assign(socket, form: to_form(params))}
-    end
+```elixir
+def handle_event("submitted", params, socket) do
+  {:noreply, assign(socket, form: to_form(params))}
+end
+```
 
 When you pass a map to `to_form/1`, it assumes said map contains the form params, which are expected to have string keys.
 
 You can also specify a name to nest the params:
 
-    def handle_event("submitted", %{"user" => user_params}, socket) do
-      {:noreply, assign(socket, form: to_form(user_params, as: :user))}
-    end
+```elixir
+def handle_event("submitted", %{"user" => user_params}, socket) do
+  {:noreply, assign(socket, form: to_form(user_params, as: :user))}
+end
+```
 
 #### Creating a form from changesets
 
 When using changesets, the underlying data, form params, and errors are retrieved from it. The `:as` option is automatically computed too. E.g. if you have a user schema:
 
-    defmodule MyApp.Users.User do
-      use Ecto.Schema
-      ...
-    end
+```elixir
+defmodule MyApp.Users.User do
+  use Ecto.Schema
+  ...
+end
+```
 
 And then you create a changeset that you pass to `to_form`:
 
-    %MyApp.Users.User{}
-    |> Ecto.Changeset.change()
-    |> to_form()
+```elixir
+%MyApp.Users.User{}
+|> Ecto.Changeset.change()
+|> to_form()
+```
 
 Once the form is submitted, the params will be available under `%{"user" => user_params}`.
 
 In the template, the form form assign can be passed to the `<.form>` function component:
 
-    <.form for={@form} id="todo-form" phx-change="validate" phx-submit="save">
-      <.input field={@form[:field]} type="text" />
-    </.form>
+```html
+<.form for={@form} id="todo-form" phx-change="validate" phx-submit="save">
+  <.input field={@form[:field]} type="text" />
+</.form>
+```
 
 Always give the form an explicit, unique DOM ID, like `id="todo-form"`.
 
@@ -310,17 +352,21 @@ Always give the form an explicit, unique DOM ID, like `id="todo-form"`.
 
 **Always** use a form assigned via `to_form/2` in the LiveView, and the `<.input>` component in the template. In the template **always access forms this**:
 
-    <%!-- ALWAYS do this (valid) --%>
-    <.form for={@form} id="my-form">
-      <.input field={@form[:field]} type="text" />
-    </.form>
+```html
+<%!-- ALWAYS do this (valid) --%>
+<.form for={@form} id="my-form">
+  <.input field={@form[:field]} type="text" />
+</.form>
+```
 
 And **never** do this:
 
-    <%!-- NEVER do this (invalid) --%>
-    <.form for={@changeset} id="my-form">
-      <.input field={@changeset[:field]} type="text" />
-    </.form>
+```html
+<%!-- NEVER do this (invalid) --%>
+<.form for={@changeset} id="my-form">
+  <.input field={@changeset[:field]} type="text" />
+</.form>
+```
 
 - You are FORBIDDEN from accessing the changeset in the template as it will cause errors
 - **Never** use `<.form let={f} ...>` in the template, instead **always use `<.form for={@form} ...>`**, then drive all form references from the form assign as in `@form[:field]`. The UI should **always** be driven by a `to_form/2` assigned in the LiveView module that is derived from a changeset
