@@ -1,7 +1,9 @@
-defmodule Deck do
+defmodule Tarabish.Deck do
   @moduledoc """
   Deck module for Tarabish card game.
   """
+
+  alias Tarabish.Card
 
   @doc """
   Creates a new deck of cards.

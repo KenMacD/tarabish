@@ -1,4 +1,4 @@
-defmodule Player do
+defmodule Tarabish.Player do
   @moduledoc """
   Represents a player in the card game.
   """

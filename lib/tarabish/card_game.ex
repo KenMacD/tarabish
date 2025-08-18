@@ -3,6 +3,9 @@ defmodule Tarabish.CardGame do
   Module to handle the card game logic.
   """
 
+  alias Tarabish.Player
+  alias Tarabish.Card
+
   defstruct [
     :phase,
     :seats,

@@ -2,6 +2,7 @@ defmodule Tarabish.GameFlowTest do
   use ExUnit.Case, async: true
 
   alias Tarabish.CardGame
+  alias Tarabish.Player
 
   describe "complete game flow" do
     test "players can play all tricks and scores are calculated" do

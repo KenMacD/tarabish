@@ -1,6 +1,9 @@
-defmodule RulesTest do
+defmodule Tarabish.RulesTest do
   use ExUnit.Case
-  doctest Rules
+  doctest Tarabish.Rules
+
+  alias Tarabish.Rules
+  alias Tarabish.Card
 
   # Helper function to create cards
   defp card(rank, suit) do

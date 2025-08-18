@@ -1,7 +1,10 @@
-defmodule Rules do
+defmodule Tarabish.Rules do
   @moduledoc """
   Game rules module for Tarabish card game.
   """
+
+  alias Tarabish.Card
+  alias Tarabish.Deck
 
   @doc """
   Determines if a card play is valid given the game state.

@@ -1,6 +1,9 @@
-defmodule DeckTest do
+defmodule Tarabish.DeckTest do
   use ExUnit.Case
-  doctest Deck
+  doctest Tarabish.Deck
+
+  alias Tarabish.Card
+  alias Tarabish.Deck
 
   test "create deck" do
     deck = Deck.new()
