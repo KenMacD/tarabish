@@ -29,7 +29,11 @@ defmodule Tarabish.CardGame do
     :trick,
     :tricks_won,
     :team_scores,
-    :winner
+    :winner,
+    :hand_scores,
+    :trick_number,
+    :runs,
+    :run_shown
   ]
 
   @type seat :: :north | :south | :east | :west
@@ -48,7 +52,11 @@ defmodule Tarabish.CardGame do
           trick: list({seat(), Tarabish.Card.t()}) | nil,
           tricks_won: map(),
           team_scores: %{team1: integer(), team2: integer()},
-          winner: :team1 | :team2 | nil
+          winner: :team1 | :team2 | nil,
+          hand_scores: %{team1: integer(), team2: integer()},
+          trick_number: integer(),
+          runs: map() | nil,
+          run_shown: boolean()
         }
 
   # GameState functions

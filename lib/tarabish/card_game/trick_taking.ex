@@ -90,7 +90,8 @@ defmodule Tarabish.CardGame.TrickTaking do
                   | hands: updated_hands,
                     trick: [],
                     tricks_won: updated_tricks_won,
-                    current_player: winner_seat
+                    current_player: winner_seat,
+                    trick_number: game_state.trick_number + 1
                 }
               end
             else

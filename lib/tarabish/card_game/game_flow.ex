@@ -50,7 +50,11 @@ defmodule Tarabish.CardGame.GameFlow do
         hands: hands,
         deck: remaining_deck,
         dealer: dealer,
-        current_bidder: current_bidder
+        current_bidder: current_bidder,
+        hand_scores: %{team1: 0, team2: 0},
+        trick_number: 0,
+        runs: nil,
+        run_shown: false
     }
   end
 
@@ -77,6 +81,10 @@ defmodule Tarabish.CardGame.GameFlow do
           east: [],
           west: []
         },
+        hand_scores: %{team1: 0, team2: 0},
+        trick_number: 0,
+        runs: nil,
+        run_shown: false,
         seats:
           Enum.into(game_state.seats, %{}, fn {seat, player} ->
             if player do
@@ -111,6 +119,9 @@ defmodule Tarabish.CardGame.GameFlow do
           end
         end)
 
+      # Initialize runs based on hands and trump suit
+      runs = initialize_runs(updated_hands, game_state.trump_suit)
+
       # Move to playing phase and set the current player to the player left of the dealer
       first_player = next_seat(game_state.dealer)
 
@@ -126,7 +137,8 @@ defmodule Tarabish.CardGame.GameFlow do
             south: [],
             east: [],
             west: []
-          }
+          },
+          runs: runs
       }
     else
       # Not in the correct phase, return unchanged
@@ -174,4 +186,11 @@ defmodule Tarabish.CardGame.GameFlow do
   def previous_seat(:west), do: :south
   def previous_seat(:south), do: :east
   def previous_seat(:east), do: :north
+
+  # Helper function to initialize runs based on player hands and trump suit
+  defp initialize_runs(_hands, _trump_suit) do
+    # TODO: Implement run detection logic
+    # For now, return an empty map
+    %{}
+  end
 end

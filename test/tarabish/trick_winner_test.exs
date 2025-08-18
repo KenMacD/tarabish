@@ -111,7 +111,11 @@ defmodule Tarabish.TrickWinnerTest do
         west: []
       },
       team_scores: %{team1: 0, team2: 0},
-      winner: nil
+      winner: nil,
+      hand_scores: %{team1: 0, team2: 0},
+      trick_number: 0,
+      runs: nil,
+      run_shown: false
     }
   end
 end

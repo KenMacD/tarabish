@@ -77,14 +77,21 @@ defmodule Tarabish.CardGame.Scoring do
         {team1_points, team2_points + 10}
       end
 
+    # Update hand scores
+    updated_hand_scores = %{
+      game_state.hand_scores
+      | team1: game_state.hand_scores.team1 + team1_final,
+        team2: game_state.hand_scores.team2 + team2_final
+    }
+
     # Check for bait (declarer's team gets less than half the points)
-    total_points = team1_final + team2_final
+    total_points = updated_hand_scores.team1 + updated_hand_scores.team2
 
     declarer_team_points =
       if game_state.declarer in [:north, :south] do
-        team1_final
+        updated_hand_scores.team1
       else
-        team2_final
+        updated_hand_scores.team2
       end
 
     if declarer_team_points < total_points / 2 do
