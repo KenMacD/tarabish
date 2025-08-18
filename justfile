@@ -8,8 +8,8 @@ build:
 format:
 	mix format
 
-test:
-	mix test
+test *ARGS:
+	mix test {{ARGS}}
 
 open-tabs:
         firefox 'http://localhost:4000/game/game-1?seat=north&name=Alice&auto_ready=true'
