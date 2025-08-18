@@ -1,7 +1,7 @@
 defmodule TarabishWeb.CardGameLiveTest do
   use TarabishWeb.ConnCase
 
-  alias TarabishWeb.CardGameLive
+  alias TarabishWeb.Components.GameTemplates
 
   describe "rotate_seats_for_display/2" do
     test "rotates seats correctly for north player" do
@@ -12,7 +12,7 @@ defmodule TarabishWeb.CardGameLiveTest do
         west: %{name: "West Player"}
       }
 
-      rotated = CardGameLive.rotate_seats_for_display(seats, :north)
+      rotated = GameTemplates.rotate_seats_for_display(seats, :north)
 
       # North player should be at bottom
       # Clockwise arrangement from top should be S-W-N-E
@@ -30,7 +30,7 @@ defmodule TarabishWeb.CardGameLiveTest do
         west: %{name: "West Player"}
       }
 
-      rotated = CardGameLive.rotate_seats_for_display(seats, :east)
+      rotated = GameTemplates.rotate_seats_for_display(seats, :east)
 
       # East player should be at bottom
       # Clockwise arrangement from top should be W-N-E-S
@@ -48,7 +48,7 @@ defmodule TarabishWeb.CardGameLiveTest do
         west: %{name: "West Player"}
       }
 
-      rotated = CardGameLive.rotate_seats_for_display(seats, :south)
+      rotated = GameTemplates.rotate_seats_for_display(seats, :south)
 
       # South player should be at bottom
       # Clockwise arrangement from top should be N-E-S-W
@@ -66,7 +66,7 @@ defmodule TarabishWeb.CardGameLiveTest do
         west: %{name: "West Player"}
       }
 
-      rotated = CardGameLive.rotate_seats_for_display(seats, :west)
+      rotated = GameTemplates.rotate_seats_for_display(seats, :west)
 
       # West player should be at bottom
       # Clockwise arrangement from top should be E-S-W-N

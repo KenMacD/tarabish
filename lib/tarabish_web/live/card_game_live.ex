@@ -4,10 +4,7 @@ defmodule TarabishWeb.CardGameLive do
   alias Tarabish.GameManager
   alias Tarabish.GameServer
   alias Tarabish.CardGame
-  alias TarabishWeb.Components.TablePlayerSeat
-  alias TarabishWeb.Components.TrickDisplay
-  alias TarabishWeb.Components.LobbyView
-  alias TarabishWeb.Components.PlayerView
+  alias TarabishWeb.Components.GameTemplates
 
   def mount(%{"game_id" => game_id} = params, _session, socket) do
     # Check if the game exists
@@ -48,6 +45,25 @@ defmodule TarabishWeb.CardGameLive do
             {nil, nil, updated_game_state}
         end
 
+      # If player is seated, rotate the table so their seat is at the bottom
+      rotated_seats =
+        if player_id do
+          player_seat = get_player_seat(updated_game_state, player_id)
+
+          TarabishWeb.Components.GameTemplates.rotate_seats_for_display(
+            updated_game_state.seats,
+            player_seat
+          )
+        else
+          # For observers, show north at the top
+          %{
+            top: %{seat: :north, player: updated_game_state.seats.north},
+            right: %{seat: :east, player: updated_game_state.seats.east},
+            bottom: %{seat: :south, player: updated_game_state.seats.south},
+            left: %{seat: :west, player: updated_game_state.seats.west}
+          }
+        end
+
       socket =
         socket
         |> assign(:game_id, game_id)
@@ -56,6 +72,7 @@ defmodule TarabishWeb.CardGameLive do
         |> assign(:player_name, player_name)
         |> assign(:selected_seat, nil)
         |> assign(:observer_id, observer_id)
+        |> assign(:rotated_seats, rotated_seats)
 
       {:ok, socket}
     else
@@ -158,193 +175,6 @@ defmodule TarabishWeb.CardGameLive do
     :error
   end
 
-  def render(assigns) do
-    # If player is seated, rotate the table so their seat is at the bottom
-    rotated_seats =
-      if assigns.player_id do
-        player_seat = get_player_seat(assigns.game_state, assigns.player_id)
-        rotate_seats_for_display(assigns.game_state.seats, player_seat)
-      else
-        # For observers, show north at the top
-        %{
-          top: %{seat: :north, player: assigns.game_state.seats.north},
-          right: %{seat: :east, player: assigns.game_state.seats.east},
-          bottom: %{seat: :south, player: assigns.game_state.seats.south},
-          left: %{seat: :west, player: assigns.game_state.seats.west}
-        }
-      end
-
-    assigns = assign(assigns, :rotated_seats, rotated_seats)
-
-    ~H"""
-    <div class="fixed inset-0 bg-green-700 overflow-hidden">
-      <!-- Game phase indicator moved to top right -->
-      <div class="absolute top-4 right-4 alert alert-info">
-        <div>
-          <span class="font-bold">Game Phase:</span>
-          <span class="badge badge-primary">{@game_state.phase}</span>
-        </div>
-      </div>
-
-      <div class="absolute inset-0 bg-green-800 rounded-full m-4 shadow-xl border-8 border-amber-800">
-      </div>
-      
-    <!-- Table felt with player positions -->
-      <div class="absolute inset-0 flex flex-col">
-        <!-- Top player -->
-        <div class="flex justify-center pt-4">
-          <TablePlayerSeat.table_player_seat
-            player={@rotated_seats.top.player}
-            seat={@rotated_seats.top.seat}
-            current_player_id={@player_id}
-            dealer={@game_state.dealer}
-          />
-        </div>
-
-        <div class="flex flex-1">
-          <!-- Left player -->
-          <div class="flex items-center pl-4">
-            <TablePlayerSeat.table_player_seat
-              player={@rotated_seats.left.player}
-              seat={@rotated_seats.left.seat}
-              current_player_id={@player_id}
-              dealer={@game_state.dealer}
-            />
-          </div>
-          
-    <!-- Center game info -->
-          <div class="flex-1 flex flex-col items-center justify-center relative">
-            <!-- Trick cards displayed in a plus pattern -->
-            <%= if @game_state.phase == :playing do %>
-              <TrickDisplay.trick_display game_state={@game_state} rotated_seats={@rotated_seats} />
-            <% end %>
-
-            <%= if @game_state.phase != :playing do %>
-              <%= if @player_id && @game_state.phase != :playing do %>
-                <PlayerView.player_view
-                  game_state={@game_state}
-                  player_id={@player_id}
-                  player_name={@player_name}
-                />
-              <% else %>
-                <%= if !@player_id do %>
-                  <LobbyView.lobby_view game_state={@game_state} selected_seat={@selected_seat} />
-                <% end %>
-              <% end %>
-            <% end %>
-          </div>
-          
-    <!-- Right player -->
-          <div class="flex items-center pr-4">
-            <TablePlayerSeat.table_player_seat
-              player={@rotated_seats.right.player}
-              seat={@rotated_seats.right.seat}
-              current_player_id={@player_id}
-              dealer={@game_state.dealer}
-            />
-          </div>
-        </div>
-        
-    <!-- Bottom player (current player's seat) -->
-        <div class="flex justify-center pb-4">
-          <TablePlayerSeat.table_player_seat
-            player={@rotated_seats.bottom.player}
-            seat={@rotated_seats.bottom.seat}
-            current_player_id={@player_id}
-            dealer={@game_state.dealer}
-          />
-        </div>
-      </div>
-      
-    <!-- Player's hand at the bottom -->
-      <%= if @player_id && (@game_state.phase == :dealt or @game_state.phase == :bidding or @game_state.phase == :playing) do %>
-        <div class="absolute bottom-0 left-0 right-0 bg-amber-900 py-4 px-8 border-t-4 border-amber-700">
-          <h3 class="text-xl font-medium mb-2 text-white text-center">Your Hand</h3>
-          <div class="flex flex-wrap gap-2 justify-center">
-            <%= for card <- get_player_hand(@game_state, @player_id) do %>
-              <%= if @game_state.phase == :playing && @game_state.current_player == get_player_seat(@game_state, @player_id) do %>
-                <!-- Current player's turn - show clickable cards -->
-                <button
-                  phx-click="play_card"
-                  phx-value-card-suit={card.suit}
-                  phx-value-card-rank={card.rank}
-                  class="bg-white text-black rounded p-3 w-16 h-24 flex items-center justify-center border shadow-lg hover:bg-gray-100 transition-colors"
-                >
-                  <div class="text-center">
-                    <div class="font-bold text-lg">{card_display(card)}</div>
-                    <div class="text-xs mt-1">{suit_display(card)}</div>
-                  </div>
-                </button>
-              <% else %>
-                <!-- Not current player's turn or not playing phase - show non-clickable cards -->
-                <div class="bg-white text-black rounded p-3 w-16 h-24 flex items-center justify-center border shadow-lg">
-                  <div class="text-center">
-                    <div class="font-bold text-lg">{card_display(card)}</div>
-                    <div class="text-xs mt-1">{suit_display(card)}</div>
-                  </div>
-                </div>
-              <% end %>
-            <% end %>
-          </div>
-        </div>
-      <% end %>
-    </div>
-    """
-  end
-
-  def rotate_seats_for_display(seats, player_seat) do
-    case player_seat do
-      :north ->
-        # Player at north should be at bottom
-        # Display order (clockwise from top): south, west, north, east
-        %{
-          top: %{seat: :south, player: seats.south},
-          right: %{seat: :west, player: seats.west},
-          bottom: %{seat: :north, player: seats.north},
-          left: %{seat: :east, player: seats.east}
-        }
-
-      :east ->
-        # Player at east should be at bottom
-        # Display order (clockwise from top): west, north, east, south
-        %{
-          top: %{seat: :west, player: seats.west},
-          right: %{seat: :north, player: seats.north},
-          bottom: %{seat: :east, player: seats.east},
-          left: %{seat: :south, player: seats.south}
-        }
-
-      :south ->
-        # Player at south should be at bottom
-        # Display order (clockwise from top): north, east, south, west
-        %{
-          top: %{seat: :north, player: seats.north},
-          right: %{seat: :east, player: seats.east},
-          bottom: %{seat: :south, player: seats.south},
-          left: %{seat: :west, player: seats.west}
-        }
-
-      :west ->
-        # Player at west should be at bottom
-        # Display order (clockwise from top): east, north, west, south
-        %{
-          top: %{seat: :east, player: seats.east},
-          right: %{seat: :south, player: seats.south},
-          bottom: %{seat: :west, player: seats.west},
-          left: %{seat: :north, player: seats.north}
-        }
-
-      _ ->
-        # Default positioning
-        %{
-          top: %{seat: :north, player: seats.north},
-          right: %{seat: :east, player: seats.east},
-          bottom: %{seat: :south, player: seats.south},
-          left: %{seat: :west, player: seats.west}
-        }
-    end
-  end
-
   defp get_player_seat(game_state, player_id) do
     case Enum.find(game_state.seats, fn {_seat, player} ->
            player && player.id == player_id
@@ -354,28 +184,16 @@ defmodule TarabishWeb.CardGameLive do
     end
   end
 
-  defp get_player_hand(game_state, player_id) do
-    Map.get(game_state.hands, player_id, [])
-  end
-
-  defp card_display(card) do
-    case card.rank do
-      :ace -> "A"
-      :king -> "K"
-      :queen -> "Q"
-      :jack -> "J"
-      rank when is_integer(rank) -> rank
-      _ -> "?"
-    end
-  end
-
-  defp suit_display(card) do
-    case card.suit do
-      :hearts -> "♥"
-      :diamonds -> "♦"
-      :clubs -> "♣"
-      :spades -> "♠"
-    end
+  def render(assigns) do
+    ~H"""
+    <GameTemplates.game_table
+      rotated_seats={@rotated_seats}
+      game_state={@game_state}
+      player_id={@player_id}
+      player_name={@player_name}
+      selected_seat={@selected_seat}
+    />
+    """
   end
 
   # Event handlers
@@ -532,7 +350,7 @@ defmodule TarabishWeb.CardGameLive do
         end
 
       # Create card struct
-      card = %Card{suit: suit, rank: rank}
+      card = %Tarabish.Card{suit: suit, rank: rank}
 
       # Play card via GameServer
       updated_game_state = GameServer.play_card(game_id, player_seat, card)

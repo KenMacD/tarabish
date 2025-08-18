@@ -1,0 +1,84 @@
+<div class="fixed inset-0 bg-green-700 overflow-hidden">
+  <!-- Game phase indicator moved to top right -->
+  <div class="absolute top-4 right-4 alert alert-info">
+    <div>
+      <span class="font-bold">Game Phase:</span>
+      <span class="badge badge-primary">{@game_state.phase}</span>
+    </div>
+  </div>
+
+  <div class="absolute inset-0 bg-green-800 rounded-full m-4 shadow-xl border-8 border-amber-800">
+  </div>
+  
+<!-- Table felt with player positions -->
+  <div class="absolute inset-0 flex flex-col">
+    <!-- Top player -->
+    <div class="flex justify-center pt-4">
+      <TablePlayerSeat.table_player_seat
+        player={@rotated_seats.top.player}
+        seat={@rotated_seats.top.seat}
+        current_player_id={@player_id}
+        dealer={@game_state.dealer}
+      />
+    </div>
+
+    <div class="flex flex-1">
+      <!-- Left player -->
+      <div class="flex items-center pl-4">
+        <TablePlayerSeat.table_player_seat
+          player={@rotated_seats.left.player}
+          seat={@rotated_seats.left.seat}
+          current_player_id={@player_id}
+          dealer={@game_state.dealer}
+        />
+      </div>
+      
+<!-- Center game info -->
+      <div class="flex-1 flex flex-col items-center justify-center relative">
+        <!-- Trick cards displayed in a plus pattern -->
+        <%= if @game_state.phase == :playing do %>
+          <TrickDisplay.trick_display game_state={@game_state} rotated_seats={@rotated_seats} />
+        <% end %>
+
+        <%= if @game_state.phase != :playing do %>
+          <%= if @player_id && @game_state.phase != :playing do %>
+            <PlayerView.player_view
+              game_state={@game_state}
+              player_id={@player_id}
+              player_name={@player_name}
+            />
+          <% else %>
+            <%= if !@player_id do %>
+              <LobbyView.lobby_view game_state={@game_state} selected_seat={@selected_seat} />
+            <% end %>
+          <% end %>
+        <% end %>
+      </div>
+      
+<!-- Right player -->
+      <div class="flex items-center pr-4">
+        <TablePlayerSeat.table_player_seat
+          player={@rotated_seats.right.player}
+          seat={@rotated_seats.right.seat}
+          current_player_id={@player_id}
+          dealer={@game_state.dealer}
+        />
+      </div>
+    </div>
+    
+<!-- Bottom player (current player's seat) -->
+    <div class="flex justify-center pb-4">
+      <TablePlayerSeat.table_player_seat
+        player={@rotated_seats.bottom.player}
+        seat={@rotated_seats.bottom.seat}
+        current_player_id={@player_id}
+        dealer={@game_state.dealer}
+      />
+    </div>
+  </div>
+  
+<!-- Player's hand at the bottom -->
+  <%= if @player_id && (@game_state.phase == :dealt or @game_state.phase == :bidding or @game_state.phase == :playing) do %>
+    <.player_hand game_state={@game_state} player_id={@player_id} />
+  <% end %>
+</div>
