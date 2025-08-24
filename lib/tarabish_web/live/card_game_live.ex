@@ -368,7 +368,29 @@ defmodule TarabishWeb.CardGameLive do
 
   # Handle broadcast messages
   def handle_info(%{topic: "game:" <> _game_id, payload: %{game_state: game_state}}, socket) do
-    {:noreply, assign(socket, :game_state, game_state)}
+    # Recalculate rotated_seats based on the updated game state
+    rotated_seats =
+      if socket.assigns.player_id do
+        player_seat = get_player_seat(game_state, socket.assigns.player_id)
+
+        TarabishWeb.Components.GameTemplates.rotate_seats_for_display(
+          game_state.seats,
+          player_seat
+        )
+      else
+        # For observers, show north at the top
+        %{
+          top: %{seat: :north, player: game_state.seats.north},
+          right: %{seat: :east, player: game_state.seats.east},
+          bottom: %{seat: :south, player: game_state.seats.south},
+          left: %{seat: :west, player: game_state.seats.west}
+        }
+      end
+
+    {:noreply,
+     socket
+     |> assign(:game_state, game_state)
+     |> assign(:rotated_seats, rotated_seats)}
   end
 
   defp generate_player_id() do
