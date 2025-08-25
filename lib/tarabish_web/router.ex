@@ -20,6 +20,7 @@ defmodule TarabishWeb.Router do
     get "/", PageController, :home
     live "/games", GameLobbyLive
     live "/game/:game_id", CardGameLive
+    live "/debug/cards", CardDebugLive
   end
 
   # Other scopes may use custom stacks.

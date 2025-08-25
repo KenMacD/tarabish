@@ -5,6 +5,7 @@ defmodule TarabishWeb.Components.GameTemplates do
   alias TarabishWeb.Components.TrickDisplay
   alias TarabishWeb.Components.LobbyView
   alias TarabishWeb.Components.PlayerView
+  alias TarabishWeb.Components.CardComponent
 
   # Embed the HEEX templates
   embed_templates "game_templates/heex/*"
@@ -19,26 +20,6 @@ defmodule TarabishWeb.Components.GameTemplates do
          end) do
       {seat, _player} -> seat
       nil -> nil
-    end
-  end
-
-  defp card_display(card) do
-    case card.rank do
-      :ace -> "A"
-      :king -> "K"
-      :queen -> "Q"
-      :jack -> "J"
-      rank when is_integer(rank) -> rank
-      _ -> "?"
-    end
-  end
-
-  defp suit_display(card) do
-    case card.suit do
-      :hearts -> "♥"
-      :diamonds -> "♦"
-      :clubs -> "♣"
-      :spades -> "♠"
     end
   end
 

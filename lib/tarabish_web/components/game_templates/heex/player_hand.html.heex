@@ -8,20 +8,14 @@
           phx-click="play_card"
           phx-value-card-suit={card.suit}
           phx-value-card-rank={card.rank}
-          class="bg-white text-black rounded p-3 w-16 h-24 flex items-center justify-center border shadow-lg hover:bg-gray-100 transition-colors"
+          class="hover:scale-110 transition-transform"
         >
-          <div class="text-center">
-            <div class="font-bold text-lg">{card_display(card)}</div>
-            <div class="text-xs mt-1">{suit_display(card)}</div>
-          </div>
+          <CardComponent.card card={card} />
         </button>
       <% else %>
         <!-- Not current player's turn or not playing phase - show non-clickable cards -->
-        <div class="bg-white text-black rounded p-3 w-16 h-24 flex items-center justify-center border shadow-lg">
-          <div class="text-center">
-            <div class="font-bold text-lg">{card_display(card)}</div>
-            <div class="text-xs mt-1">{suit_display(card)}</div>
-          </div>
+        <div class="opacity-75">
+          <CardComponent.card card={card} />
         </div>
       <% end %>
     <% end %>

@@ -1,6 +1,8 @@
 defmodule TarabishWeb.Components.TrickDisplay do
   use Phoenix.Component
 
+  alias TarabishWeb.Components.CardComponent
+
   def trick_display(assigns) do
     ~H"""
     <!-- Trick cards displayed in a plus pattern -->
@@ -8,11 +10,8 @@ defmodule TarabishWeb.Components.TrickDisplay do
       <!-- Top card (north) -->
       <%= for {seat, card} <- @game_state.trick || [] do %>
         <%= if seat == @rotated_seats.top.seat do %>
-          <div class="absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white text-black rounded p-2 w-12 h-16 flex flex-col items-center justify-center border shadow">
-            <div class="text-center">
-              <div class="font-bold text-sm">{card_display(card)}</div>
-              <div class="text-xs mt-1">{suit_display(card)}</div>
-            </div>
+          <div class="absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
+            <CardComponent.card card={card} class="w-12 h-16" />
           </div>
         <% end %>
       <% end %>
@@ -20,11 +19,8 @@ defmodule TarabishWeb.Components.TrickDisplay do
     <!-- Right card (east) -->
       <%= for {seat, card} <- @game_state.trick || [] do %>
         <%= if seat == @rotated_seats.right.seat do %>
-          <div class="absolute right-0 top-1/2 transform translate-x-1/2 -translate-y-1/2 bg-white text-black rounded p-2 w-12 h-16 flex flex-col items-center justify-center border shadow">
-            <div class="text-center">
-              <div class="font-bold text-sm">{card_display(card)}</div>
-              <div class="text-xs mt-1">{suit_display(card)}</div>
-            </div>
+          <div class="absolute right-0 top-1/2 transform translate-x-1/2 -translate-y-1/2">
+            <CardComponent.card card={card} class="w-12 h-16" />
           </div>
         <% end %>
       <% end %>
@@ -32,11 +28,8 @@ defmodule TarabishWeb.Components.TrickDisplay do
     <!-- Bottom card (south) -->
       <%= for {seat, card} <- @game_state.trick || [] do %>
         <%= if seat == @rotated_seats.bottom.seat do %>
-          <div class="absolute bottom-0 left-1/2 transform -translate-x-1/2 translate-y-1/2 bg-white text-black rounded p-2 w-12 h-16 flex flex-col items-center justify-center border shadow">
-            <div class="text-center">
-              <div class="font-bold text-sm">{card_display(card)}</div>
-              <div class="text-xs mt-1">{suit_display(card)}</div>
-            </div>
+          <div class="absolute bottom-0 left-1/2 transform -translate-x-1/2 translate-y-1/2">
+            <CardComponent.card card={card} class="w-12 h-16" />
           </div>
         <% end %>
       <% end %>
@@ -44,11 +37,8 @@ defmodule TarabishWeb.Components.TrickDisplay do
     <!-- Left card (west) -->
       <%= for {seat, card} <- @game_state.trick || [] do %>
         <%= if seat == @rotated_seats.left.seat do %>
-          <div class="absolute left-0 top-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white text-black rounded p-2 w-12 h-16 flex flex-col items-center justify-center border shadow">
-            <div class="text-center">
-              <div class="font-bold text-sm">{card_display(card)}</div>
-              <div class="text-xs mt-1">{suit_display(card)}</div>
-            </div>
+          <div class="absolute left-0 top-1/2 transform -translate-x-1/2 -translate-y-1/2">
+            <CardComponent.card card={card} class="w-12 h-16" />
           </div>
         <% end %>
       <% end %>
@@ -68,25 +58,5 @@ defmodule TarabishWeb.Components.TrickDisplay do
       <% end %>
     </div>
     """
-  end
-
-  defp card_display(card) do
-    case card.rank do
-      :ace -> "A"
-      :king -> "K"
-      :queen -> "Q"
-      :jack -> "J"
-      rank when is_integer(rank) -> rank
-      _ -> "?"
-    end
-  end
-
-  defp suit_display(card) do
-    case card.suit do
-      :hearts -> "♥"
-      :diamonds -> "♦"
-      :clubs -> "♣"
-      :spades -> "♠"
-    end
   end
 end
