@@ -11,7 +11,61 @@ defmodule TarabishWeb.Components.GameTemplates do
   embed_templates "game_templates/heex/*"
 
   defp get_player_hand(game_state, player_id) do
-    Map.get(game_state.hands, player_id, [])
+    hand = Map.get(game_state.hands, player_id, [])
+    sort_hand(hand, game_state.trump_suit)
+  end
+
+  def sort_hand(hand, nil) do
+    # Sort by suit first, then by rank (Ace high)
+    # Reverse the order so low cards are on the left
+    Enum.sort_by(hand, &{suit_order(&1.suit), rank_value(&1.rank)})
+  end
+
+  def sort_hand(hand, trump_suit) do
+    # Sort with trump suit priority first, then by suit, then by rank
+    # Special case: J and 9 of trump are highest trump cards
+    # Reverse the order so low cards are on the left
+    Enum.sort_by(hand, fn card ->
+      if card.suit == trump_suit do
+        # Trump cards come first, with special ordering for J and 9
+        case card.rank do
+          # Highest trump (but will be reversed)
+          :jack -> {0, 100}
+          # Second highest trump (but will be reversed)
+          9 -> {0, 99}
+          # Other trump cards (Ace high, but will be reversed)
+          _ -> {0, rank_value(card.rank)}
+        end
+      else
+        # Non-trump cards come after, sorted by suit and rank
+        {1, suit_order(card.suit), rank_value(card.rank)}
+      end
+    end)
+  end
+
+  defp rank_value(rank) do
+    case rank do
+      :ace -> 14
+      :king -> 13
+      :queen -> 12
+      :jack -> 11
+      10 -> 10
+      9 -> 9
+      8 -> 8
+      7 -> 7
+      6 -> 6
+      _ -> 0
+    end
+  end
+
+  defp suit_order(suit) do
+    case suit do
+      :clubs -> 1
+      :diamonds -> 2
+      :spades -> 3
+      :hearts -> 4
+      _ -> 0
+    end
   end
 
   defp get_player_seat(game_state, player_id) do
